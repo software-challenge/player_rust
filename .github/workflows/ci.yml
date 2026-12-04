@@ -192,6 +192,15 @@ jobs:
         with:
           toolchain: stable
 
+      - name: Cache Cargo registry and build output
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-example-integration-${{ hashFiles('**/Cargo.lock') }}
+
       - name: Install Java
         uses: actions/setup-java@v5
         with:
