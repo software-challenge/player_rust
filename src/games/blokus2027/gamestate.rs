@@ -49,8 +49,9 @@ impl GameState {
     pub fn apply_move_unchecked(&mut self, m: &Move, turn: u8) {
         if let Move::Set(sm) = m {
             self.board.place_piece_unchecked(sm.x, sm.y, sm.color, Piece::new(sm.piece, sm.rotation, sm.is_flipped));
-            self.update_gamestate(m, turn);
         }
+
+        self.update_gamestate(m, turn);
     }
 
     /// Applies a move after validating it against the current game state.
@@ -63,9 +64,10 @@ impl GameState {
         }
 
         if let Move::Set(sm) = m {
-            self.board.place_piece_unchecked(sm.x, sm.y, sm.color, Piece::new(sm.piece, sm.rotation, sm.is_flipped));
-            self.update_gamestate(m, turn);
+            self.board.place_piece_unchecked(sm.x, sm.y, sm.color, Piece::new(sm.piece, sm.rotation, sm.is_flipped));   
         }
+
+        self.update_gamestate(m, turn);
 
         true
     }

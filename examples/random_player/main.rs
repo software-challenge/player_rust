@@ -16,10 +16,6 @@ impl Client for RandomPlayerClient {
         let state = self.game_state.as_ref().unwrap();
         let legal_moves = gamerulelogic::get_possible_moves(state);
 
-        if legal_moves.is_empty() {
-            return Move::Skip(state.get_current_turn_color());
-        }
-
         let random_index = random_index(legal_moves.len());
         legal_moves[random_index].clone()
     }
