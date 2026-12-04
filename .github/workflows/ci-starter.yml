@@ -1,0 +1,55 @@
+name: CI Starter
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+jobs:
+  select-packages:
+    name: Select packages
+    runs-on: ubuntu-24.04
+    outputs:
+      packages: ${{ steps.select.outputs.packages }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Select packages based on changes
+        id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            changed_files="$(git diff --name-only "$PR_BASE_SHA...$PR_HEAD_SHA")"
+          elif [[ "$BEFORE_SHA" =~ ^0+$ ]]; then
+            changed_files="$(git ls-tree -r --name-only "$CURRENT_SHA")"
+          else
+            changed_files="$(git diff --name-only "$BEFORE_SHA" "$CURRENT_SHA")"
+          fi
+
+          if grep -q '^\.github/' <<< "$changed_files"; then
+            packages='["socha","socha-cli"]'
+          elif grep -q '^cli/' <<< "$changed_files"; then
+            packages='["socha-cli"]'
+          else
+            packages='["socha"]'
+          fi
+
+          printf 'packages=%s\n' "$packages" >> "$GITHUB_OUTPUT"
+
+  ci:
+    name: CI (${{ matrix.package }})
+    needs: select-packages
+    strategy:
+      matrix:
+        package: ${{ fromJSON(needs.select-packages.outputs.packages) }}
+    uses: ./.github/workflows/ci.yml
+    with:
+      package: ${{ matrix.package }}

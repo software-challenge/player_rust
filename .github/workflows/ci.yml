@@ -1,20 +1,6 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  workflow_dispatch:
-    inputs:
-      package:
-        description: Package to run CI for
-        type: choice
-        options:
-          - socha
-          - socha-cli
-        default: socha
-        required: true
   workflow_call:
     inputs:
       package:
