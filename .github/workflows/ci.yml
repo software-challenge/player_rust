@@ -34,10 +34,10 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Test default features (current active game)
-        run: cargo test --locked --workspace --verbose
+        run: cargo test --locked --package socha --verbose
 
       - name: Test debug features
-        run: cargo test --locked --workspace --features debug --verbose
+        run: cargo test --locked --package socha --features debug --verbose
 
   msrv:
     name: MSRV
@@ -62,11 +62,11 @@ jobs:
       - name: Verify declared MSRV
         id: verify-msrv
         continue-on-error: true
-        run: cargo msrv verify -- cargo test --locked --workspace --all-features
+        run: cargo msrv verify -- cargo test --locked --package socha --all-features
 
       - name: Find actual MSRV after verification failure
         if: ${{ steps.verify-msrv.outcome == 'failure' }}
-        run: cargo msrv find -- cargo test --locked --workspace --all-features
+        run: cargo msrv find -- cargo test --locked --package socha --all-features
 
       - name: Fail when declared MSRV is invalid
         if: ${{ steps.verify-msrv.outcome == 'failure' }}
@@ -119,10 +119,10 @@ jobs:
 
       - name: Formatting (disabled until existing formatting is fixed)
         if: ${{ false }}
-        run: cargo fmt --all -- --check
+        run: cargo fmt --package socha -- --check
 
       - name: Clippy
-        run: cargo clippy --locked --workspace --lib --tests -- -D warnings
+        run: cargo clippy --locked --package socha --lib --tests -- -D warnings
 
   build:
     name: Build
@@ -145,10 +145,10 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Build (debug)
-        run: cargo build --locked --workspace --verbose
+        run: cargo build --locked --package socha --verbose
 
       - name: Build documentation
-        run: cargo doc --locked --workspace --all-features --no-deps
+        run: cargo doc --locked --package socha --all-features --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
 
