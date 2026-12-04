@@ -46,16 +46,16 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Detect whether there is anything new since the last release
+      - name: Detect whether main has unreleased commits
         id: detect
         run: |
           set -euo pipefail
           git fetch --tags --force
 
-          changed=false
-          for tag in $(git tag --list 'v*' --list 'nightly-*' --sort=-creatordate); do
-            if ! git diff --quiet "$tag..HEAD"; then
-              changed=true
+          changed=true
+          for tag in $(git tag --list 'v*' --list 'nightly-*'); do
+            if git merge-base --is-ancestor HEAD "$tag"; then
+              changed=false
               break
             fi
           done
