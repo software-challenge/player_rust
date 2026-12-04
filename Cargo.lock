@@ -908,7 +908,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "sochapkgr"
+name = "socha-cli"
 version = "1.0.0"
 dependencies = [
  "clap",

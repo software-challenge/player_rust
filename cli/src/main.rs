@@ -1,5 +1,5 @@
 use clap::Parser;
-use sochapkgr::{build, cliargs::CliArgs, resolve_bin_name, strategy::{BuildStrategy, resolve_strategy}, zip_client};
+use socha_cli::{build, cliargs::CliArgs, resolve_bin_name, strategy::{BuildStrategy, resolve_strategy}, zip_client};
 
 fn main() {
     let args = CliArgs::parse();
