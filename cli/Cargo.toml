@@ -1,0 +1,10 @@
+[package]
+name = "socha-cli"
+version = "27.2.1"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+description = "Build-CLI für Rust-Spieler der Software Challenge Germany"
+repository = "https://github.com/software-challenge/player_rust"
+
+[dependencies]

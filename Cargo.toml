@@ -13,7 +13,15 @@ exclude = [
     "target/",
     "shell.nix",
     "connection_log.xml",
+    "cli/",
 ]
+
+[workspace]
+members = [
+    ".",
+    "cli",
+]
+resolver = "2"
 
 [dependencies]
 quick-xml = {version = "0.42.0", features = ["serialize"]}
