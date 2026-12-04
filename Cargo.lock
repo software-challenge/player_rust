@@ -492,7 +492,7 @@ dependencies = [
 
 [[package]]
 name = "socha-cli"
-version = "27.2.1"
+version = "1.0.0"
 
 [[package]]
 name = "syn"
