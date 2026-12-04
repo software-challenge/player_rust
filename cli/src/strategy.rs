@@ -63,7 +63,7 @@ pub fn resolve_strategy() -> Result<BuildStrategy> {
 }
 
 pub fn is_target_installed(strategy: BuildStrategy) -> Result<bool> {
-    let rustc_out = std::process::Command::new("rustc")
+    let rustc_out = std::process::Command::new("rustup")
         .arg("show")
         .output()?;
 
