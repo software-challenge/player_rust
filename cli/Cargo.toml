@@ -1,5 +1,5 @@
 [package]
-name = "socha-cli"
+name = "sochapkgr"
 version = "1.0.0"
 edition = "2024"
 rust-version = "1.88"
@@ -8,3 +8,7 @@ description = "Build-CLI für Rust-Spieler der Software Challenge Germany"
 repository = "https://github.com/software-challenge/player_rust"
 
 [dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+thiserror = "2.0"
+toml = "1.2.3"
+zip = "9.9.0"
