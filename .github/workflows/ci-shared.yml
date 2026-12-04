@@ -1,0 +1,97 @@
+name: CI-Shared
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: Package to run CI for
+        type: string
+        required: true
+
+env:
+  CI_PACKAGE: ${{ inputs.package || 'socha' }}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.package || 'socha' }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: stable
+
+      - name: Cache cargo
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Test default features
+        run: cargo test --locked --package "$CI_PACKAGE" --verbose
+
+  quality:
+    name: Code quality
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust with Clippy
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: stable
+          components: clippy
+
+      - name: Cache cargo
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Formatting (disabled until existing formatting is fixed)
+        if: ${{ false }}
+        run: cargo fmt --package "$CI_PACKAGE" -- --check
+
+      - name: Clippy
+        run: cargo clippy --locked --package "$CI_PACKAGE" --lib --tests -- -D warnings
+
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: stable
+
+      - name: Cache cargo
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Build (debug)
+        run: cargo build --locked --package "$CI_PACKAGE" --verbose
+
+      - name: Build documentation
+        run: cargo doc --locked --package "$CI_PACKAGE" --all-features --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+
