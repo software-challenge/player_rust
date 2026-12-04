@@ -14,7 +14,7 @@ pub struct CliArgs {
     pub output: PathBuf,
 
     /// Features parsed onto cargo's features flag:
-    /// https://doc.rust-lang.org/cargo/reference/features.html#command-line-feature-options
+    /// <https://doc.rust-lang.org/cargo/reference/features.html#command-line-feature-options>
     #[arg(short, long)]
     pub features: Option<String>,
 
