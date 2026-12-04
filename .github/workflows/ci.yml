@@ -1,92 +1,68 @@
 name: CI
-
 on:
   push:
     branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  workflow_dispatch:
-  workflow_call:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
-  test:
-    name: Test
+  select-packages:
+    name: Select packages
     runs-on: ubuntu-24.04
+    outputs:
+      packages: ${{ steps.select.outputs.packages }}
     steps:
       - uses: actions/checkout@v5
-
-      - name: Install Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          toolchain: stable
+          fetch-depth: 0
 
-      - name: Cache cargo
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+      - name: Select packages based on changes
+        id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            changed_files="$(git diff --name-only "$PR_BASE_SHA...$PR_HEAD_SHA")"
+          elif [[ "$BEFORE_SHA" =~ ^0+$ ]]; then
+            changed_files="$(git ls-tree -r --name-only "$CURRENT_SHA")"
+          else
+            changed_files="$(git diff --name-only "$BEFORE_SHA" "$CURRENT_SHA")"
+          fi
 
-      - name: Test default features (current active game)
-        run: cargo test --locked --workspace --verbose
+          if grep -q '^\.github/' <<< "$changed_files"; then
+            packages='["socha","socha-cli"]'
+          elif grep -q '^cli/' <<< "$changed_files"; then
+            packages='["socha-cli"]'
+          else
+            packages='["socha"]'
+          fi
 
-      - name: Test debug features
-        run: cargo test --locked --workspace --features debug --verbose
+          printf 'packages=%s\n' "$packages" >> "$GITHUB_OUTPUT"
 
-  msrv:
-    name: MSRV
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
+  ci-shared:
+    name: CI-Shared (${{ matrix.package }})
+    needs: select-packages
+    strategy:
+      matrix:
+        package: ${{ fromJSON(needs.select-packages.outputs.packages) }}
+    uses: ./.github/workflows/ci-shared.yml
+    with:
+      package: ${{ matrix.package }}
 
-      - name: Cache cargo-msrv
-        id: cache-cargo-msrv
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/bin/cargo-msrv
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: ${{ runner.os }}-cargo-msrv-v0.16.0
-
-      - name: Install cargo-msrv
-        if: steps.cache-cargo-msrv.outputs.cache-hit != 'true'
-        run: cargo install cargo-msrv --version 0.16.0 --locked
-
-      - name: Verify declared MSRV
-        id: verify-msrv
-        continue-on-error: true
-        run: cargo msrv verify -- cargo test --locked --workspace --all-features
-
-      - name: Find actual MSRV after verification failure
-        if: ${{ steps.verify-msrv.outcome == 'failure' }}
-        run: cargo msrv find -- cargo test --locked --workspace --all-features
-
-      - name: Fail when declared MSRV is invalid
-        if: ${{ steps.verify-msrv.outcome == 'failure' }}
-        run: exit 1
-
-  readme:
-    name: README
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Check if README example code is identical to examples/basic_player/main.rs
-        run: python3 .github/scripts/check_readme_example.py
-
-      - name: Check if README and CONTRIBUTING version and edition markers match Cargo.toml
-        run: python3 .github/scripts/check_version_and_edition.py
+  ci-socha:
+    name: CI-Socha
+    needs: select-packages
+    if: ${{ contains(needs.select-packages.outputs.packages, '"socha"') }}
+    uses: ./.github/workflows/ci-socha.yml
 
   release-metadata:
     name: Release metadata
-    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
+    needs: select-packages
+    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && contains(needs.select-packages.outputs.packages, '"socha"') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -95,117 +71,3 @@ jobs:
 
       - name: Check version bump and changelog entry
         run: python3 .github/scripts/check_release_metadata.py pull-request
-
-  quality:
-    name: Code quality
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Install Rust with Clippy
-        uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          toolchain: stable
-          components: clippy
-
-      - name: Cache cargo
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Formatting (disabled until existing formatting is fixed)
-        if: ${{ false }}
-        run: cargo fmt --all -- --check
-
-      - name: Clippy
-        run: cargo clippy --locked --workspace --lib --tests -- -D warnings
-
-  build:
-    name: Build
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Install Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          toolchain: stable
-
-      - name: Cache cargo
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Build (debug)
-        run: cargo build --locked --workspace --verbose
-
-      - name: Build documentation
-        run: cargo doc --locked --workspace --all-features --no-deps
-        env:
-          RUSTDOCFLAGS: -D warnings
-
-  backend-assets:
-    name: Backend assets download
-    runs-on: ubuntu-24.04
-    outputs:
-      backend_available: ${{ steps.backend.outputs.backend_available }}
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Download latest backend test assets
-        id: backend
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/download_backend_assets.sh
-
-      - name: Upload backend assets
-        if: ${{ steps.backend.outputs.backend_available == 'true' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-assets
-          path: ${{ runner.temp }}/backend
-          if-no-files-found: error
-
-      - name: Warning - backend assets unavailable for example integration tests
-        if: ${{ steps.backend.outputs.backend_available != 'true' }}
-        run: echo "::warning::Example integration tests were not run because the backend assets could not be downloaded or were incomplete."
-
-  example-integration:
-    name: Example integration test
-    needs: backend-assets
-    if: ${{ needs.backend-assets.outputs.backend_available == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Install Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          toolchain: stable
-
-      - name: Install Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - name: Download backend test assets artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: backend-assets
-          path: ${{ runner.temp }}/backend
-
-      - name: Run all examples against the test server
-        env:
-          SERVER_DIR: ${{ runner.temp }}/backend/server
-          RANDOM_PLAYER_JAR: ${{ runner.temp }}/backend/randomplayer.jar
-        run: bash .github/scripts/test_examples.sh

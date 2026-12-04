@@ -19,13 +19,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  ci:
-    name: CI
-    uses: ./.github/workflows/ci.yml
+  ci-shared:
+    name: CI-Shared (socha)
+    uses: ./.github/workflows/ci-shared.yml
+    with:
+      package: socha
+
+  ci-socha:
+    name: CI-Socha
+    uses: ./.github/workflows/ci-socha.yml
 
   prepare:
     name: Detect and validate nightly
-    needs: ci
+    needs: [ci-shared, ci-socha]
     runs-on: ubuntu-24.04
     outputs:
       publish: ${{ steps.detect.outputs.publish }}
@@ -40,16 +46,16 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Detect whether there is anything new since the last release
+      - name: Detect whether main has unreleased commits
         id: detect
         run: |
           set -euo pipefail
           git fetch --tags --force
 
-          changed=false
-          for tag in $(git tag --list 'v*' --list 'nightly-*' --sort=-creatordate); do
-            if ! git diff --quiet "$tag..HEAD"; then
-              changed=true
+          changed=true
+          for tag in $(git tag --list 'v*' --list 'nightly-*'); do
+            if git merge-base --is-ancestor HEAD "$tag"; then
+              changed=false
               break
             fi
           done
