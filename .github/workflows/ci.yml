@@ -209,3 +209,13 @@ jobs:
           SERVER_DIR: ${{ runner.temp }}/backend/server
           RANDOM_PLAYER_JAR: ${{ runner.temp }}/backend/randomplayer.jar
         run: bash .github/scripts/test_examples.sh
+
+      - name: Upload example integration logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: example-integration-logs
+          path: |
+            ${{ runner.temp }}/example-integration-logs/
+            ${{ runner.temp }}/backend/server/**/log/**
+          if-no-files-found: warn
