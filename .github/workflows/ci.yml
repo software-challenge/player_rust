@@ -6,10 +6,28 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+    inputs:
+      package:
+        description: Package to run CI for
+        type: choice
+        options:
+          - socha
+          - socha-cli
+        default: socha
+        required: true
   workflow_call:
+    inputs:
+      package:
+        description: Package to run CI for
+        type: string
+        default: socha
+        required: false
+
+env:
+  CI_PACKAGE: ${{ inputs.package || 'socha' }}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.package || 'socha' }}
   cancel-in-progress: true
 
 jobs:
@@ -34,10 +52,11 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Test default features (current active game)
-        run: cargo test --locked --package socha --verbose
+        run: cargo test --locked --package "$CI_PACKAGE" --verbose
 
       - name: Test debug features
-        run: cargo test --locked --package socha --features debug --verbose
+        if: ${{ inputs.package != 'socha-cli' }}
+        run: cargo test --locked --package "$CI_PACKAGE" --features debug --verbose
 
   msrv:
     name: MSRV
@@ -62,11 +81,11 @@ jobs:
       - name: Verify declared MSRV
         id: verify-msrv
         continue-on-error: true
-        run: cargo msrv verify -- cargo test --locked --package socha --all-features
+        run: cargo msrv verify -- cargo test --locked --package "$CI_PACKAGE" --all-features
 
       - name: Find actual MSRV after verification failure
         if: ${{ steps.verify-msrv.outcome == 'failure' }}
-        run: cargo msrv find -- cargo test --locked --package socha --all-features
+        run: cargo msrv find -- cargo test --locked --package "$CI_PACKAGE" --all-features
 
       - name: Fail when declared MSRV is invalid
         if: ${{ steps.verify-msrv.outcome == 'failure' }}
@@ -74,6 +93,7 @@ jobs:
 
   readme:
     name: README
+    if: ${{ inputs.package != 'socha-cli' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -86,7 +106,7 @@ jobs:
 
   release-metadata:
     name: Release metadata
-    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
+    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && inputs.package != 'socha-cli' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -119,10 +139,10 @@ jobs:
 
       - name: Formatting (disabled until existing formatting is fixed)
         if: ${{ false }}
-        run: cargo fmt --package socha -- --check
+        run: cargo fmt --package "$CI_PACKAGE" -- --check
 
       - name: Clippy
-        run: cargo clippy --locked --package socha --lib --tests -- -D warnings
+        run: cargo clippy --locked --package "$CI_PACKAGE" --lib --tests -- -D warnings
 
   build:
     name: Build
@@ -145,15 +165,16 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Build (debug)
-        run: cargo build --locked --package socha --verbose
+        run: cargo build --locked --package "$CI_PACKAGE" --verbose
 
       - name: Build documentation
-        run: cargo doc --locked --package socha --all-features --no-deps
+        run: cargo doc --locked --package "$CI_PACKAGE" --all-features --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
 
   backend-assets:
     name: Backend assets download
+    if: ${{ inputs.package != 'socha-cli' }}
     runs-on: ubuntu-24.04
     outputs:
       backend_available: ${{ steps.backend.outputs.backend_available }}
