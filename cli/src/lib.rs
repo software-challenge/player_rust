@@ -1,6 +1,6 @@
 use std::fs::OpenOptions;
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use zip::{write::SimpleFileOptions, ZipWriter};
 
@@ -11,7 +11,7 @@ pub mod cliargs;
 pub mod error;
 pub mod strategy;
 
-pub fn zip_client(output_path: &Path, input_path: &Path, name: String) -> Result<()> {
+pub fn zip_client(output_path: &Path, bin_path: &Path, name: String) -> Result<()> {
 
     let mut zip_path = if output_path.is_dir() {
         output_path.join(&name)
@@ -26,14 +26,6 @@ pub fn zip_client(output_path: &Path, input_path: &Path, name: String) -> Result
         .write(true)
         .truncate(true)
         .open(&zip_path)?;
-
-    let bin_path = input_path
-        .join("target/release")
-        .join(&name);
-
-    if !bin_path.is_file() {
-        return Err(SochaError::BinaryNotFound(bin_path));
-    }
 
     let mut bin_file = OpenOptions::new()
         .read(true)
@@ -165,4 +157,31 @@ pub fn resolve_bin_name(input_path: &Path) -> Result<String> {
             .get("package")
             .and_then(|package| package.get("name"))
             .and_then(toml::Value::as_str).ok_or(SochaError::NameNotFound(toml_path))?.to_owned())
+}
+
+pub fn resolve_bin_path(strategy: &BuildStrategy, input_path: &Path, name: &str) -> Result<PathBuf> { 
+    let project_dir = if input_path.is_file() {
+        input_path.parent().unwrap_or(Path::new(""))
+    } else {
+        input_path
+    };
+
+    let mut bin_path = project_dir
+        .join("target")
+        .join(strategy.target())
+        .join("release")
+        .join(&name);
+
+    if !bin_path.exists() {
+        bin_path = project_dir
+            .join("target")
+            .join("release")
+            .join(&name);
+    }
+
+    if !bin_path.exists() {
+        Err(SochaError::BinaryNotFound(bin_path))
+    } else {
+        Ok(bin_path)
+    }
 }
