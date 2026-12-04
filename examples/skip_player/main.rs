@@ -11,7 +11,11 @@ impl Client for SkipPlayerClient {
 
         let game_state = self.game_state.clone().unwrap();
 
-        Move::Skip(game_state.get_current_turn_color())
+        if game_state.get_round() > 1 {
+            return Move::Skip(game_state.get_current_turn_color());
+        }
+
+        gamerulelogic::get_possible_moves(&game_state).first().cloned().unwrap()
     }
 
     fn on_game_over(&mut self) {
