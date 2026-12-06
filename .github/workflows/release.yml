@@ -8,6 +8,11 @@ on:
         required: true
         default: false
         type: boolean
+      ignore_yanked_dependency_warning:
+        description: "Allow publishing when Cargo reports a yanked dependency"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -62,3 +67,4 @@ jobs:
       release_title: v${{ needs.validate.outputs.release_version }}
       prerelease: false
       dry_run: ${{ inputs.dry_run }}
+      ignore_yanked_dependency_warning: ${{ inputs.ignore_yanked_dependency_warning }}
