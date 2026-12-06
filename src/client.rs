@@ -1,8 +1,9 @@
 use crate::{
     connection::{
         handler::ConnectionHandler,
-        parser::message::Message,
+        parser::{message::Message, parse_error::ServerError},
     },
+    error::ClientError,
     games::active::{
         gamestate::GameState,
         r#move::Move,
@@ -24,25 +25,42 @@ pub trait Client {
 
     /// Called whenever the engine updates the current board state.
     fn on_game_state_updated(&mut self, gamestate: GameState);
+
+    /// Called when the server reports an error, e.g. after an invalid move.
+    ///
+    /// `error` contains the message of the server, the rejected move and the
+    /// turn and round in which it happened. The server ends the game afterwards,
+    /// so `on_game_over` follows. By default the full report is printed to stderr.
+    fn on_error(&mut self, error: &ServerError) {
+        eprintln!("{}", error);
+    }
 }
 
 /// Starts a client instance using the command line arguments passed to the program.
 ///
 /// This helper configures the network connection and dispatches server messages
 /// to the `Client` trait methods until the match ends.
-pub fn start_client_from_commandline_args<C: Client>(mut client: C) -> Result<(), Box<dyn std::error::Error>> {
+///
+/// Returns a [`ClientError`] if the connection fails or a message from the server
+/// cannot be processed. Its `Debug` output (e.g. when returned from `main`)
+/// contains the cause and the received XML, and with `RUST_BACKTRACE=1` also a backtrace.
+pub fn start_client_from_commandline_args<C: Client>(mut client: C) -> Result<(), ClientError> {
     let mut connection = ConnectionHandler::new_from_commandline_args(Parser)?;
 
     let mut local_game_state: Option<GameState> = None;
+    // The last move sent to the server that has not been confirmed by a memento yet.
+    let mut unconfirmed_move: Option<Move> = None;
 
     loop {
         let message = connection.get_new_message()?;
         match *message {
             Message::MementoInitial(game_state) => {
+                unconfirmed_move = None;
                 local_game_state = Some(*game_state.clone());
                 client.on_game_state_updated(*game_state);
             },
             Message::MementoLastMove(turn, last_move) => {
+                unconfirmed_move = None;
                 if let Some(game_state) = &mut local_game_state {
                     game_state.apply_move_unchecked(&last_move, turn);
                     client.on_game_state_updated(game_state.clone());
@@ -53,10 +71,21 @@ pub fn start_client_from_commandline_args<C: Client>(mut client: C) -> Result<()
             Message::MoveRequest => {
                 let m = client.on_move_request();
                 connection.send_move(&m)?;
+                unconfirmed_move = Some(m);
             },
             Message::Result(_) => {
                 client.on_game_over();
                 break;
+            },
+            Message::Error(mut error) => {
+                error.sent_move = unconfirmed_move.take();
+                if let Some(game_state) = &local_game_state {
+                    error.turn = Some(game_state.get_turn());
+                    error.round = Some(game_state.get_round());
+                }
+                client.on_error(&error);
+                // The server sends the game result right after the error,
+                // so keep reading to receive it.
             },
         }
     }

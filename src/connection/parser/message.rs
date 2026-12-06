@@ -1,5 +1,5 @@
 use crate::{
-    connection::parser::parse_result::GameResult, 
+    connection::parser::{parse_error::ServerError, parse_result::GameResult},
     games::active::{
         gamestate::GameState, 
         r#move::Move
@@ -12,4 +12,5 @@ pub enum Message {
     MementoLastMove(u8, Move),
     MoveRequest,
     Result(Box<GameResult>),
+    Error(Box<ServerError>),
 }

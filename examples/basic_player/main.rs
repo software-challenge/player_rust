@@ -20,7 +20,7 @@ impl Client for Player {
     }
 }
 
-fn main() {
+fn main() -> Result<(), ClientError> {
     let client = Player { game_state: None };
-    start_client_from_commandline_args(client).unwrap();
+    start_client_from_commandline_args(client)
 }
