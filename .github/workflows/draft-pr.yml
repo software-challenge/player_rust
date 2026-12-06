@@ -57,4 +57,4 @@ jobs:
             --head "$HEAD_BRANCH" \
             --draft \
             --title "$HEAD_BRANCH" \
-            --body $'- [ ] Update version number in cargo.toml?\n- [ ] Changelog entry for the changes\n- [ ] Update version number of prior PRs for the next release?\n- [ ] Summary about what the PR changes'
+            --body $'- [ ] Update version number in cargo.toml?\n- [ ] Changelog entry for the changes\n- [ ] Update version number of prior PRs for the next release?'
