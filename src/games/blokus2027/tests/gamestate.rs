@@ -59,7 +59,7 @@ fn test_apply_set_move_unchecked() {
     assert_eq!(game_state.get_points_for_color(Color::Blue), 16);
     assert_eq!(game_state.get_points_for_team(Team::One), 16);
     assert_eq!(game_state.get_turn(), 4);
-    assert_eq!(game_state.get_round(), 1);
+    assert_eq!(game_state.get_round(), 2);
     assert_eq!(game_state.get_current_turn_color(), Color::Blue);
 }
 
@@ -83,7 +83,7 @@ fn test_apply_set_move() {
     assert_eq!(game_state.get_board().get_cell(0, 0), Some(Color::Blue));
     assert_eq!(game_state.get_points_for_color(Color::Blue), 16);
     assert_eq!(game_state.get_turn(), 1);
-    assert_eq!(game_state.get_round(), 0);
+    assert_eq!(game_state.get_round(), 1);
     assert_eq!(game_state.get_current_turn_color(), Color::Yellow);
 
     let state_after_success = game_state.clone();
@@ -124,8 +124,8 @@ fn test_apply_skip_move() {
     assert_eq!(game_state.get_round(), 1);
     assert_eq!(game_state.get_current_turn_color(), Color::Green);
 
-    assert!(game_state.apply_move(&Move::Skip(Color::Green), 0));
-    assert_eq!(game_state.get_turn(), 0);
+    assert!(game_state.apply_move(&Move::Skip(Color::Green), 4));
+    assert_eq!(game_state.get_turn(), 4);
     assert_eq!(game_state.get_round(), 2);
     assert_eq!(game_state.get_current_turn_color(), Color::Blue);
 }
