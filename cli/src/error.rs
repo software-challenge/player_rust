@@ -41,7 +41,7 @@ pub enum SochaError {
         reason: String,
     },
 
-    /// Writing the zip archive failed
+    ///Writing the zip archive failed
     #[error("zip error: {0}")]
     Zip(#[from] ZipError),
 
@@ -52,6 +52,10 @@ pub enum SochaError {
     /// The expected compiled binary was not found in target/release
     #[error("expected compiled binary not found at {0}")]
     BinaryNotFound(PathBuf),
+
+    //The dynmaic link was unable to be verified due to a unknown / unsuported object or due to goblin failing to parse
+    #[error["Unable to verify dynamic link: {0}"]]
+    DynLinkVerificationFaild(String)
 }
 
 /// Convenience alias so functions can just write `Result<T>`.

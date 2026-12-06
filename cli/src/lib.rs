@@ -1,7 +1,8 @@
-use std::fs::OpenOptions;
+use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
+use goblin::Object;
 use zip::{write::SimpleFileOptions, ZipWriter};
 
 use crate::error::{Result, SochaError};
@@ -43,7 +44,7 @@ pub fn zip_client(output_path: &Path, bin_path: &Path, name: String) -> Result<(
     Ok(())
 }
 
-pub fn build(path: &Path, strategy: BuildStrategy, features: Option<String>, auto_install: bool) -> Result<()> {
+pub fn build(path: &Path, strategy: BuildStrategy, features: &Option<String>, auto_install: bool) -> Result<()> {
     match (is_target_installed(strategy), auto_install) {
         // Target is already installed.
         (Ok(true), _) => {}
@@ -184,4 +185,26 @@ pub fn resolve_bin_path(strategy: &BuildStrategy, input_path: &Path, name: &str)
     } else {
         Ok(bin_path)
     }
+}
+
+pub fn check_dyn_link(bin_path: &Path) -> Result<bool> {
+    if !bin_path.exists() {
+        return Err(SochaError::BinaryNotFound(bin_path.to_path_buf()));
+    }
+
+    let bytes = fs::read(bin_path)?;
+    match Object::parse(&bytes).map_err(|goblin_error| SochaError::DynLinkVerificationFaild(format!("goblin faild to parse: {:?}", goblin_error)))? {
+            Object::Elf(elf) => {
+                let dyn_link_path = elf.interpreter;
+                println!("The binary links to: {}. expected: /lib64/ld-linux-x86-64.so.2", dyn_link_path.unwrap_or(""));
+                Ok(Some("/lib64/ld-linux-x86-64.so.2") == dyn_link_path)
+            },
+            Object::Unknown(magic) => { 
+                Err(SochaError::DynLinkVerificationFaild(format!("unknown magic: {}", magic)))
+            },
+            _ => { 
+                Err(SochaError::DynLinkVerificationFaild("Unsuported Object!".to_owned()))
+            }
+    }
+
 }
