@@ -1,5 +1,15 @@
 # Changelog
 
+## [27.2.4]
+
+# Changes
+- Publishing
+   - Lockfile isnt changed when publishing anymore
+   - Stop publishing job if yanked dependency appears in lock file
+   - Added option to ignore yanked dependencies in lock file
+
+# Fixes
+
 ## [27.2.3]
 
 # Changes
