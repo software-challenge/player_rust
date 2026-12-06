@@ -17,6 +17,14 @@
 # Fixes
 - [#24](https://github.com/software-challenge/player_rust/issues/24) Error handling
 
+## [27.2.3]
+
+# Changes
+- Fixed round number calculation in edge case
+
+# Fixes
+- [#71](https://github.com/software-challenge/player_rust/issues/71)
+
 ## [27.2.2]
 
 # Changes
