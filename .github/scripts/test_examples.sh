@@ -15,13 +15,11 @@ cleanup() {
     fi
   done
   if [[ "$status" -ne 0 ]]; then
-    for log in "$logs"/*.log; do
-      if [[ -f "$log" ]]; then
-        echo "::group::$(basename "$log")"
-        cat "$log"
-        echo "::endgroup::"
-      fi
-    done
+    while IFS= read -r -d '' log; do
+      echo "::group::${log#"$logs"/}"
+      cat "$log"
+      echo "::endgroup::"
+    done < <(find "$logs" -type f -name '*.log' -print0)
   fi
 }
 trap cleanup EXIT
@@ -63,15 +61,24 @@ fi
 
 for example in "${examples[@]}"; do
   echo "::group::Testing example: $example"
-  timeout --signal=TERM 240s java -jar "$RANDOM_PLAYER_JAR" --port 13051 \
-    > "$logs/random-player-$example.log" 2>&1 &
+  rust_player_dir="$logs/$example/rust-player"
+  random_player_dir="$logs/$example/random-player"
+  mkdir -p "$rust_player_dir" "$random_player_dir"
+
+  (
+    cd "$random_player_dir"
+    timeout --signal=TERM 240s java -jar "$RANDOM_PLAYER_JAR" --port 13051
+  ) > "$logs/$example/random-player.log" 2>&1 &
   random_player_pid=$!
 
-  timeout --signal=TERM 240s cargo run --locked --all-features --example "$example" -- --port 13051 \
-    > "$logs/$example.log" 2>&1
+  (
+    cd "$rust_player_dir"
+    timeout --signal=TERM 240s cargo run --manifest-path "$GITHUB_WORKSPACE/Cargo.toml" \
+      --locked --all-features --example "$example" -- --port 13051
+  ) > "$logs/$example/rust-player.log" 2>&1
   wait "$random_player_pid"
   random_player_pid=
 
-  cat "$logs/$example.log"
+  cat "$logs/$example/rust-player.log"
   echo "::endgroup::"
 done
