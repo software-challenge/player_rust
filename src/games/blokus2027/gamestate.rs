@@ -92,10 +92,7 @@ impl GameState {
         }
 
         self.turn = turn;
-
-        if self.turn.is_multiple_of(4) {
-           self.round += 1;
-        }
+        self.round = self.turn / 4 + 1;
 
         const COLOR_ORDER_ONE: [Color; 4] = [Color::Blue, Color::Yellow, Color::Red, Color::Green];
         const COLOR_ORDER_TWO: [Color; 4] = [Color::Yellow, Color::Red, Color::Green, Color::Blue];
