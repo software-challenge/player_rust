@@ -130,3 +130,23 @@ fn test_apply_skip_move() {
     assert_eq!(game_state.get_current_turn_color(), Color::Blue);
 }
 
+#[test]
+fn test_round_after_player1_skipped() {
+    let mut game_state = GameState::new(
+        PieceType::Domino,
+        true,
+        Board::new(),
+        0,
+        1,
+        Color::Blue,
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+    );
+
+    assert!(game_state.apply_move(&Move::Skip(Color::Blue), 5));
+    assert_eq!(game_state.get_turn(), 5);
+    assert_eq!(game_state.get_round(), 2);
+}
+
