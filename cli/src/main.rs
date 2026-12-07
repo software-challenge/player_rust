@@ -62,13 +62,11 @@ Use --strategy musl-static to build with musl. You may need to install musl tool
 
 #[cfg(windows)]
 fn run_zig_linker_wrapper() {
-    use std::ffi::OsStr;
-
     let is_linker = std::env::current_exe()
         .ok()
         .and_then(|path| {
             path.file_name()
-                .map(|name| name == OsStr::new("socha-cli-linker.exe"))
+                .map(|name| name == std::ffi::OsStr::new("socha-cli-linker.exe"))
         })
         .unwrap_or(false);
     if !is_linker {
@@ -87,7 +85,7 @@ fn run_zig_linker_wrapper() {
             "x86_64-linux-gnu.2.17",
             "-Wl,--dynamic-linker=/lib64/ld-linux-x86-64.so.2",
         ])
-        .args(std::env::args_os().skip(1));
+        .args(zig_linker_args(std::env::args_os().skip(1)));
 
     match command.status() {
         Ok(status) => std::process::exit(status.code().unwrap_or(1)),
@@ -95,5 +93,29 @@ fn run_zig_linker_wrapper() {
             eprintln!("Could not run Zig as the x86_64 Linux linker: {error}");
             std::process::exit(1);
         }
+    }
+}
+
+#[cfg(any(windows, test))]
+fn zig_linker_args(
+    args: impl Iterator<Item = std::ffi::OsString>,
+) -> impl Iterator<Item = std::ffi::OsString> {
+    // Zig's linker warns on rustc's legacy optimization flag, which downstream builds may deny.
+    args.filter(|arg| arg != std::ffi::OsStr::new("-Wl,-O1"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::zig_linker_args;
+    use std::ffi::OsString;
+
+    #[test]
+    fn removes_legacy_linker_optimization_flag_only() {
+        let args = ["-Wl,-O1", "-o", "output"].map(OsString::from);
+
+        assert_eq!(
+            zig_linker_args(args.into_iter()).collect::<Vec<_>>(),
+            ["-o", "output"].map(OsString::from)
+        );
     }
 }
