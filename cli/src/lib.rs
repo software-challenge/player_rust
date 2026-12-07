@@ -35,7 +35,7 @@ pub fn zip_client(output_path: &Path, bin_path: &Path, name: String) -> Result<(
 
     let mut bin_file = OpenOptions::new()
         .read(true)
-        .open(&bin_path)?;
+        .open(bin_path)?;
 
     let mut zip = ZipWriter::new(zip_file);
     zip.start_file("start.sh", SimpleFileOptions::default())?;
@@ -89,13 +89,12 @@ pub fn build(path: &Path, strategy: BuildStrategy, features: &Option<String>, au
         .arg("--target").arg(strategy.target())
         .arg("--release");
 
-    if std::env::var_os("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER").is_none() {
-        if let Some(linker) =
+    if std::env::var_os("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER").is_none()
+        && let Some(linker) =
             cross_linker_for(strategy, std::env::consts::OS, std::env::consts::ARCH)
-        {
-            ensure_cross_linker(linker, auto_install)?;
-            command.env("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER", linker);
-        }
+    {
+        ensure_cross_linker(linker, auto_install)?;
+        command.env("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER", linker);
     }
 
     #[cfg(windows)]
@@ -391,7 +390,7 @@ fn install_target(strategy: &BuildStrategy) -> Result<()> {
     } else {
         Err(SochaError::TargetInstallFailed {
             target: target.to_string(),
-            reason: format!("rustup exited with status {status}").into(),
+            reason: format!("rustup exited with status {status}"),
         })
     }
 }
@@ -417,10 +416,10 @@ pub fn resolve_bin_name(input_path: &Path) -> Result<String> {
 
     if let Some(arr) = bins {
         for bin in arr {
-            if bin.get("path").and_then(toml::Value::as_str) == Some("src/main.rs") {
-                if let Some(name) = bin.get("name").and_then(toml::Value::as_str) {
-                    return Ok(String::from(name));
-                }
+            if bin.get("path").and_then(toml::Value::as_str) == Some("src/main.rs")
+                && let Some(name) = bin.get("name").and_then(toml::Value::as_str)
+            {
+                return Ok(String::from(name));
             }
         }
     }
@@ -442,13 +441,13 @@ pub fn resolve_bin_path(strategy: &BuildStrategy, input_path: &Path, name: &str)
         .join("target")
         .join(strategy.target())
         .join("release")
-        .join(&name);
+        .join(name);
 
     if !bin_path.exists() {
         bin_path = project_dir
             .join("target")
             .join("release")
-            .join(&name);
+            .join(name);
     }
 
     if !bin_path.exists() {
