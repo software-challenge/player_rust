@@ -175,11 +175,26 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Restore latest backend assets cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/backend
+          key: backend-assets-lookup-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            backend-assets-v1-${{ runner.os }}-
+
       - name: Download latest backend test assets
         id: backend
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/download_backend_assets.sh
+
+      - name: Cache backend assets
+        if: ${{ steps.backend.outputs.cache_save == 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/backend
+          key: backend-assets-v1-${{ runner.os }}-${{ steps.backend.outputs.release_id }}
 
       - name: Upload backend assets
         if: ${{ steps.backend.outputs.backend_available == 'true' }}
