@@ -1,8 +1,14 @@
 # Changelog
 
-## [27.2.4]
+## [27.3.0]
 
 # Changes
+- New error type `ClientError` with the kind of error, a description, the cause, context (e.g. the received XML) and, with `RUST_BACKTRACE=1`, a backtrace of where the error occurred
+   - `Display` gives a short description, `Debug` (e.g. when returned from `main`) gives the full report
+- New `on_error` method in the `Client` trait, called with a `ServerError` when the server reports an error (e.g. an invalid move)
+   - `ServerError` contains the message of the server, the rejected move and the turn and round
+   - Prints the report to stderr by default
+- Examples return the error from `main` instead of calling `unwrap`
 - Github Actions
    - Publishing
       - Lockfile isnt changed when publishing anymore
@@ -14,8 +20,13 @@
       - Improve cache names for better caching
       - Cache backend assets and use in case of download failure of new assets
       - Update artifact upload and download to not use deprecated Node.js 20 anymore
- 
+
+# Breaking API changes
+- `start_client_from_commandline_args` now returns `Result<(), ClientError>` instead of `Result<(), Box<dyn std::error::Error>>`
+- The functions of `ConnectionHandler` now return `ClientError`
+
 # Fixes
+- [#24](https://github.com/software-challenge/player_rust/issues/24) Error handling
 
 ## [27.2.3]
 

@@ -60,9 +60,9 @@ impl Client for Player {
     }
 }
 
-fn main() {
+fn main() -> Result<(), ClientError> {
     let client = Player { game_state: None };
-    start_client_from_commandline_args(client).unwrap();
+    start_client_from_commandline_args(client)
 }
 ```
 
@@ -88,6 +88,7 @@ Wenn ihr die Dokumentation lokal anschauen wollt, startet einfach `cargo doc --o
 Die wichtigsten Einstiegspunkte sind:
 
 - `socha::client::Client`
+- `socha::error::ClientError`
 - `socha::game::board::Board`
 - `socha::game::gamestate::GameState`
 - `socha::game::gamerulelogic`
@@ -95,6 +96,16 @@ Die wichtigsten Einstiegspunkte sind:
 - `socha::game::coordinate::Coordinate`
 
 Für fast alles was ihr machen wollt, sollte durch den Import von `socha::prelude::*` alles wichtige Importiert werden.
+
+### Fehler
+
+`start_client_from_commandline_args` gibt bei Problemen (Verbindung verloren, unlesbare Nachricht vom Server usw.) einen `ClientError` zurück.
+Gebt ihn wie im Beispiel aus `main` zurück, dann wird ein ausführlicher Bericht mit Ursache und empfangenem XML ausgegeben.
+Wollt ihr zusätzlich sehen, an welcher Stelle im Code der Fehler entstanden ist, setzt die Umgebungsvariable `RUST_BACKTRACE=1` (z. B. `RUST_BACKTRACE=1 cargo run`, in PowerShell `$env:RUST_BACKTRACE=1; cargo run`).
+
+Meldet der Server einen Fehler, z. B. nach einem ungültigen Zug, wird `on_error` mit einem `ServerError` aufgerufen.
+Er enthält die Meldung des Servers, den abgelehnten Zug sowie Zug und Runde. Danach endet das Spiel wie gewohnt mit `on_game_over`.
+Ohne eigene Implementierung wird der Fehler auf stderr ausgegeben.
 
 ## Nutzung und Anpassung
 

@@ -40,7 +40,7 @@ fn random_index(max: usize) -> usize {
     (nanos % max as u128) as usize
 }
 
-fn main() {
+fn main() -> Result<(), ClientError> {
     let client = RandomPlayerClient { game_state: None };
-    start_client_from_commandline_args(client).unwrap();
+    start_client_from_commandline_args(client)
 }
