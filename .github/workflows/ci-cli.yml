@@ -30,6 +30,46 @@ jobs:
         with:
           toolchain: stable
 
+      - name: Resolve Rust version
+        id: rust
+        run: echo "version=$(rustc --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Cargo dependencies and build artifacts
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cli-client-${{ matrix.platform }}-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            cli-client-${{ matrix.platform }}-rust-${{ steps.rust.outputs.version }}-
+
+      - name: Cache Windows Zig toolchain
+        if: ${{ startsWith(matrix.platform, 'windows-') }}
+        uses: actions/cache@v5
+        with:
+          path: ~/AppData/Local/socha-cli
+          key: cli-zig-${{ matrix.platform }}-${{ hashFiles('cli/src/lib.rs') }}
+          restore-keys: |
+            cli-zig-${{ matrix.platform }}-
+
+      - name: Restore Ubuntu ARM cross-linker packages
+        if: ${{ matrix.platform == 'ubuntu-arm' }}
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/apt-cache/archives/*.deb
+          key: cli-apt-cross-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            cli-apt-cross-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Configure Ubuntu ARM apt archive cache
+        if: ${{ matrix.platform == 'ubuntu-arm' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/apt-cache/archives/partial"
+          printf 'Dir::Cache::archives "%s";\n' "$RUNNER_TEMP/apt-cache/archives" \
+            | sudo tee /etc/apt/apt.conf.d/99cli-cache >/dev/null
+
       - name: Build client with the CLI
         shell: bash
         env:
@@ -41,6 +81,13 @@ jobs:
             --output "$CLIENT_OUTPUT_DIR/cli-client-${{ matrix.platform }}" \
             --strategy gnu-dynamic \
             --auto-install-target
+
+      - name: Cache Ubuntu ARM cross-linker packages
+        if: ${{ matrix.platform == 'ubuntu-arm' }}
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/apt-cache/archives/*.deb
+          key: cli-apt-cross-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload compiled client
         uses: actions/upload-artifact@v6
