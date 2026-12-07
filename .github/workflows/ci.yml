@@ -45,15 +45,30 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Read declared MSRV
+        id: msrv
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["rust-version"])')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Cache cargo-msrv
         id: cache-cargo-msrv
         uses: actions/cache@v5
         with:
+          path: ~/.cargo/bin/cargo-msrv
+          key: ${{ runner.os }}-cargo-msrv-v0.16.0
+
+      - name: Cache Cargo dependencies and build artifacts
+        id: cache-msrv
+        uses: actions/cache@v5
+        with:
           path: |
-            ~/.cargo/bin/cargo-msrv
             ~/.cargo/registry
             ~/.cargo/git
-          key: ${{ runner.os }}-cargo-msrv-v0.16.0
+            target
+          key: ${{ runner.os }}-cargo-rust-${{ steps.msrv.outputs.version }}-test-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-rust-${{ steps.msrv.outputs.version }}-test-
 
       - name: Install cargo-msrv
         if: steps.cache-cargo-msrv.outputs.cache-hit != 'true'
