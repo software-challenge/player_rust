@@ -196,13 +196,8 @@ pub fn check_dyn_link(bin_path: &Path) -> Result<bool> {
     match Object::parse(&bytes).map_err(|goblin_error| SochaError::DynLinkVerificationFaild(format!("goblin faild to parse: {:?}", goblin_error)))? {
             Object::Elf(elf) => {
                 let dyn_link_path = elf.interpreter;
-                let expected_linker = expected_dynamic_linker(std::env::consts::ARCH);
-                println!(
-                    "The binary links to: {}. expected: {}",
-                    dyn_link_path.unwrap_or(""),
-                    expected_linker
-                );
-                Ok(Some(expected_linker) == dyn_link_path)
+                println!("The binary links to: {}. expected: /lib64/ld-linux-x86-64.so.2", dyn_link_path.unwrap_or(""));
+                Ok(Some("/lib64/ld-linux-x86-64.so.2") == dyn_link_path)
             },
             Object::Unknown(magic) => { 
                 Err(SochaError::DynLinkVerificationFaild(format!("unknown magic: {}", magic)))
@@ -212,28 +207,4 @@ pub fn check_dyn_link(bin_path: &Path) -> Result<bool> {
             }
     }
 
-}
-
-fn expected_dynamic_linker(arch: &str) -> &'static str {
-    match arch {
-        "aarch64" => "/lib/ld-linux-aarch64.so.1",
-        _ => "/lib64/ld-linux-x86-64.so.2",
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::expected_dynamic_linker;
-
-    #[test]
-    fn expected_dynamic_linker_matches_linux_architecture() {
-        assert_eq!(
-            expected_dynamic_linker("aarch64"),
-            "/lib/ld-linux-aarch64.so.1"
-        );
-        assert_eq!(
-            expected_dynamic_linker("x86_64"),
-            "/lib64/ld-linux-x86-64.so.2"
-        );
-    }
 }

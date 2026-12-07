@@ -9,7 +9,10 @@ pub enum BuildStrategy {
 
 impl BuildStrategy {
     pub fn target(&self) -> &'static str {
-        target_for_arch(std::env::consts::ARCH, *self)
+        match self {
+            BuildStrategy::GnuDynamic | BuildStrategy::GnuStatic => "x86_64-unknown-linux-gnu",
+            BuildStrategy::MuslStatic => "x86_64-unknown-linux-musl",
+        }
     }
     /// RUSTFLAGS to set, if any.
     pub fn rustflags(&self) -> Option<&'static str> {
@@ -26,22 +29,6 @@ impl BuildStrategy {
             "musl-static" | "musl"  => Ok(Self::MuslStatic),
             other => Err(SochaError::UnidentifiedHost(format!("invalid strategy `{other}`"))),
         }
-    }
-}
-
-fn target_for_arch(arch: &str, strategy: BuildStrategy) -> &'static str {
-    let target_arch = match arch {
-        "aarch64" => "aarch64",
-        _ => "x86_64",
-    };
-
-    match (target_arch, strategy) {
-        ("aarch64", BuildStrategy::GnuDynamic | BuildStrategy::GnuStatic) => {
-            "aarch64-unknown-linux-gnu"
-        }
-        ("aarch64", BuildStrategy::MuslStatic) => "aarch64-unknown-linux-musl",
-        (_, BuildStrategy::GnuDynamic | BuildStrategy::GnuStatic) => "x86_64-unknown-linux-gnu",
-        (_, BuildStrategy::MuslStatic) => "x86_64-unknown-linux-musl",
     }
 }
 
@@ -87,32 +74,20 @@ pub fn is_target_installed(strategy: BuildStrategy) -> Result<bool> {
 
 #[cfg(test)]
 mod tests {
-    use super::{BuildStrategy, target_for_arch};
+    use super::BuildStrategy;
 
     #[test]
-    fn aarch64_targets_are_selected() {
+    fn targets_remain_x86_64_on_all_hosts() {
         assert_eq!(
-            target_for_arch("aarch64", BuildStrategy::GnuDynamic),
-            "aarch64-unknown-linux-gnu"
-        );
-        assert_eq!(
-            target_for_arch("aarch64", BuildStrategy::GnuStatic),
-            "aarch64-unknown-linux-gnu"
-        );
-        assert_eq!(
-            target_for_arch("aarch64", BuildStrategy::MuslStatic),
-            "aarch64-unknown-linux-musl"
-        );
-    }
-
-    #[test]
-    fn x86_targets_remain_unchanged() {
-        assert_eq!(
-            target_for_arch("x86_64", BuildStrategy::GnuDynamic),
+            BuildStrategy::GnuDynamic.target(),
             "x86_64-unknown-linux-gnu"
         );
         assert_eq!(
-            target_for_arch("x86_64", BuildStrategy::MuslStatic),
+            BuildStrategy::GnuStatic.target(),
+            "x86_64-unknown-linux-gnu"
+        );
+        assert_eq!(
+            BuildStrategy::MuslStatic.target(),
             "x86_64-unknown-linux-musl"
         );
     }
