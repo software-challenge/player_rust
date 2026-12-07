@@ -8,6 +8,11 @@ on:
         required: true
         default: false
         type: boolean
+      ignore_yanked_dependency_warning:
+        description: "Allow publishing when Cargo reports a yanked dependency"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -30,7 +35,7 @@ jobs:
   validate:
     name: Validate release metadata
     needs: [ci-shared, ci-socha]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     outputs:
       release_version: ${{ steps.metadata.outputs.release_version }}
     env:
@@ -68,3 +73,4 @@ jobs:
       release_title: v${{ needs.validate.outputs.release_version }}
       prerelease: false
       dry_run: ${{ inputs.dry_run }}
+      ignore_yanked_dependency_warning: ${{ inputs.ignore_yanked_dependency_warning }}

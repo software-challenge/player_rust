@@ -15,6 +15,10 @@ jobs:
         with:
           toolchain: stable
 
+      - name: Resolve Rust version
+        id: rust
+        run: echo "version=$(rustc --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
       - name: Cache cargo
         uses: actions/cache@v5
         with:
@@ -22,26 +26,41 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-socha-tests-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Test debug features
         run: cargo test --locked --package socha --features debug --verbose
 
   msrv:
     name: MSRV
+    env:
+      MSRV_VERSION: v0.16.0
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
+
+      - name: Read declared MSRV
+        id: msrv
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["rust-version"])')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Cache cargo-msrv
         id: cache-cargo-msrv
         uses: actions/cache@v5
         with:
+          path: ~/.cargo/bin/cargo-msrv
+          key: ${{ runner.os }}-cargo-msrv-${{ env.MSRV_VERSION }}
+
+      - name: Cache Cargo dependencies and build artifacts
+        id: cache-msrv
+        uses: actions/cache@v5
+        with:
           path: |
-            ~/.cargo/bin/cargo-msrv
             ~/.cargo/registry
             ~/.cargo/git
-          key: ${{ runner.os }}-cargo-msrv-v0.16.0
+            target
+          key: ${{ runner.os }}-cargo-msrv-rust-${{ steps.msrv.outputs.version }}-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Install cargo-msrv
         if: steps.cache-cargo-msrv.outputs.cache-hit != 'true'
@@ -62,7 +81,7 @@ jobs:
 
   readme:
     name: README
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@v5
 
@@ -80,15 +99,30 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Restore latest backend assets cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/backend
+          key: backend-assets-lookup-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            backend-assets-v1-${{ runner.os }}-
+
       - name: Download latest backend test assets
         id: backend
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/download_backend_assets.sh
 
+      - name: Cache backend assets
+        if: ${{ steps.backend.outputs.cache_save == 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/backend
+          key: backend-assets-v1-${{ runner.os }}-${{ steps.backend.outputs.release_id }}
+
       - name: Upload backend assets
         if: ${{ steps.backend.outputs.backend_available == 'true' }}
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: backend-assets
           path: ${{ runner.temp }}/backend
@@ -112,6 +146,10 @@ jobs:
         with:
           toolchain: stable
 
+      - name: Resolve Rust version
+        id: rust
+        run: echo "version=$(rustc --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
       - name: Cache Cargo registry and build output
         uses: actions/cache@v5
         with:
@@ -119,7 +157,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-example-integration-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-example-integration-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Install Java
         uses: actions/setup-java@v5
@@ -128,7 +166,7 @@ jobs:
           java-version: "21"
 
       - name: Download backend test assets artifact
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v7
         with:
           name: backend-assets
           path: ${{ runner.temp }}/backend
@@ -141,7 +179,7 @@ jobs:
 
       - name: Upload example integration logs
         if: ${{ always() }}
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: example-integration-logs
           path: |

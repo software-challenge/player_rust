@@ -63,7 +63,7 @@ jobs:
     name: Release metadata
     needs: select-packages
     if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && contains(needs.select-packages.outputs.packages, '"socha"') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@v5
         with:

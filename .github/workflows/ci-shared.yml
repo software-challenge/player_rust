@@ -27,6 +27,10 @@ jobs:
         with:
           toolchain: stable
 
+      - name: Resolve Rust version
+        id: rust
+        run: echo "version=$(rustc --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
       - name: Cache cargo
         uses: actions/cache@v5
         with:
@@ -34,7 +38,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-test-${{ env.CI_PACKAGE }}-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Test default features
         run: cargo test --locked --package "$CI_PACKAGE" --verbose
@@ -51,6 +55,10 @@ jobs:
           toolchain: stable
           components: clippy
 
+      - name: Resolve Rust version
+        id: rust
+        run: echo "version=$(rustc --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
       - name: Cache cargo
         uses: actions/cache@v5
         with:
@@ -58,7 +66,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-quality-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Formatting (disabled until existing formatting is fixed)
         if: ${{ false }}
@@ -78,6 +86,10 @@ jobs:
         with:
           toolchain: stable
 
+      - name: Resolve Rust version
+        id: rust
+        run: echo "version=$(rustc --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
       - name: Cache cargo
         uses: actions/cache@v5
         with:
@@ -85,7 +97,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-build-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Build (debug)
         run: cargo build --locked --package "$CI_PACKAGE" --verbose
