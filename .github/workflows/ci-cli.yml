@@ -52,9 +52,12 @@ jobs:
   test:
     name: Run compiled clients on Ubuntu x86
     needs: build
+    if: ${{ always() }}
     runs-on: ubuntu-24.04
     steps:
       - name: Download compiled clients
+        id: download
+        continue-on-error: true
         uses: actions/download-artifact@v7
         with:
           pattern: cli-client-*
@@ -65,16 +68,49 @@ jobs:
         env:
           CLIENTS_DIR: ${{ runner.temp }}/cli-clients
           TEST_DIR: ${{ runner.temp }}/cli-client-tests
+          DOWNLOAD_OUTCOME: ${{ steps.download.outcome }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          tested=0
+          failed=0
+
           for platform in ubuntu-x86 ubuntu-arm windows-x86 windows-arm; do
+            archive="$CLIENTS_DIR/cli-client-$platform.zip"
+            if [[ ! -f "$archive" ]]; then
+              echo "No compiled client artifact found for $platform; skipping"
+              continue
+            fi
+
+            tested=$((tested + 1))
             client_dir="$TEST_DIR/$platform"
-            mkdir -p "$client_dir"
-            unzip -q "$CLIENTS_DIR/cli-client-$platform.zip" -d "$client_dir"
-            output="$(cd "$client_dir" && sh start.sh)"
+            if ! mkdir -p "$client_dir" || ! unzip -q "$archive" -d "$client_dir"; then
+              echo "::error::Could not unpack $platform client"
+              failed=1
+              continue
+            fi
+
+            if ! output="$(cd "$client_dir" && sh start.sh)"; then
+              echo "::error::$platform client failed to run"
+              failed=1
+              continue
+            fi
+
             if [[ "$output" != "CLI cross-compilation smoke test" ]]; then
               echo "::error::Unexpected output from $platform client: $output"
-              exit 1
+              failed=1
+              continue
             fi
             echo "$platform client ran successfully"
           done
+
+          if [[ "$DOWNLOAD_OUTCOME" != "success" ]]; then
+            echo "::error::Could not download compiled client artifacts"
+            failed=1
+          fi
+
+          if [[ "$tested" -eq 0 ]]; then
+            echo "::error::No compiled client artifacts were available to test"
+            failed=1
+          fi
+
+          exit "$failed"
