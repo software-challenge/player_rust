@@ -41,6 +41,9 @@ pub enum SochaError {
         reason: String,
     },
 
+    #[error("failed to install the x86_64 GNU cross-linker: {reason}")]
+    CrossLinkerInstallFailed { reason: String },
+
     ///Writing the zip archive failed
     #[error("zip error: {0}")]
     Zip(#[from] ZipError),

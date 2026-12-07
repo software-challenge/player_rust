@@ -1,6 +1,7 @@
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 use goblin::Object;
 use zip::{write::SimpleFileOptions, ZipWriter};
@@ -84,6 +85,15 @@ pub fn build(path: &Path, strategy: BuildStrategy, features: &Option<String>, au
         .arg("--target").arg(strategy.target())
         .arg("--release");
 
+    if std::env::var_os("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER").is_none() {
+        if let Some(linker) =
+            cross_linker_for(strategy, std::env::consts::OS, std::env::consts::ARCH)
+        {
+            ensure_cross_linker(linker, auto_install)?;
+            command.env("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER", linker);
+        }
+    }
+
     if let Some(flags) = strategy.rustflags() {
         command.env("RUSTFLAGS", flags);
     }
@@ -100,6 +110,106 @@ pub fn build(path: &Path, strategy: BuildStrategy, features: &Option<String>, au
     } else {
         Err(SochaError::CargoBuild { status })
     }
+}
+
+fn cross_linker_for(strategy: BuildStrategy, os: &str, arch: &str) -> Option<&'static str> {
+    if os == "linux"
+        && arch == "aarch64"
+        && matches!(
+            strategy,
+            BuildStrategy::GnuDynamic | BuildStrategy::GnuStatic
+        )
+    {
+        Some("x86_64-linux-gnu-gcc")
+    } else {
+        None
+    }
+}
+
+fn ensure_cross_linker(linker: &str, auto_install: bool) -> Result<()> {
+    if command_is_available(linker) {
+        return Ok(());
+    }
+
+    if !auto_install {
+        return Err(SochaError::CrossLinkerInstallFailed {
+            reason: format!(
+                "`{linker}` is missing; rerun with `--auto-install-target` to install it"
+            ),
+        });
+    }
+
+    install_x86_64_gnu_cross_linker()?;
+
+    if command_is_available(linker) {
+        Ok(())
+    } else {
+        Err(SochaError::CrossLinkerInstallFailed {
+            reason: format!("`{linker}` is still unavailable after installation"),
+        })
+    }
+}
+
+fn command_is_available(command: &str) -> bool {
+    Command::new(command)
+        .arg("--version")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+fn install_x86_64_gnu_cross_linker() -> Result<()> {
+    if !command_is_available("apt-get") {
+        return Err(SochaError::CrossLinkerInstallFailed {
+            reason: "automatic installation requires apt-get (Debian or Ubuntu)".to_owned(),
+        });
+    }
+
+    let uid = Command::new("id").arg("-u").output().map_err(|error| {
+        SochaError::CrossLinkerInstallFailed {
+            reason: format!(
+                "unable to determine whether elevated privileges are available: {error}"
+            ),
+        }
+    })?;
+    if !uid.status.success() {
+        return Err(SochaError::CrossLinkerInstallFailed {
+            reason: format!("`id -u` failed with status {}", uid.status),
+        });
+    }
+
+    let is_root = String::from_utf8_lossy(&uid.stdout).trim() == "0";
+    let (program, prefix): (&str, &[&str]) = if is_root {
+        ("apt-get", &[])
+    } else {
+        ("sudo", &["apt-get"])
+    };
+
+    for args in [
+        &["update"][..],
+        &[
+            "install",
+            "--no-install-recommends",
+            "-y",
+            "gcc-x86-64-linux-gnu",
+        ][..],
+    ] {
+        let status = Command::new(program)
+            .args(prefix)
+            .args(args)
+            .status()
+            .map_err(|error| SochaError::CrossLinkerInstallFailed {
+                reason: format!("failed to run `{program}`: {error}"),
+            })?;
+        if !status.success() {
+            return Err(SochaError::CrossLinkerInstallFailed {
+                reason: format!("`{program}` exited with status {status}"),
+            });
+        }
+    }
+
+    Ok(())
 }
 
 fn install_target(strategy: &BuildStrategy) -> Result<()> {
@@ -207,4 +317,30 @@ pub fn check_dyn_link(bin_path: &Path) -> Result<bool> {
             }
     }
 
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cross_linker_for;
+    use crate::strategy::BuildStrategy;
+
+    #[test]
+    fn arm64_linux_uses_x86_64_gnu_cross_linker() {
+        assert_eq!(
+            cross_linker_for(BuildStrategy::GnuDynamic, "linux", "aarch64"),
+            Some("x86_64-linux-gnu-gcc")
+        );
+        assert_eq!(
+            cross_linker_for(BuildStrategy::GnuStatic, "linux", "aarch64"),
+            Some("x86_64-linux-gnu-gcc")
+        );
+        assert_eq!(
+            cross_linker_for(BuildStrategy::MuslStatic, "linux", "aarch64"),
+            None
+        );
+        assert_eq!(
+            cross_linker_for(BuildStrategy::GnuDynamic, "linux", "x86_64"),
+            None
+        );
+    }
 }

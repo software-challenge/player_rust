@@ -23,9 +23,10 @@ pub struct CliArgs {
     #[arg(short, long, value_name = "STRATEGY")]
     pub strategy: Option<String>,
 
-    /// Automatically install the target if it is missing.
+    /// Automatically install the target and required cross-linker if missing.
     ///
     /// If installed targets cannot be determined, also try installing the selected target.
+    /// On Linux ARM64, installing the GNU cross-linker uses apt-get and may require sudo.
     #[arg(long)]
     pub auto_install_target: bool,
 }
