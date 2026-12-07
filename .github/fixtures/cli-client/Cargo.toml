@@ -1,6 +1,13 @@
 [package]
-name = "cli-client-smoke-test"
+name = "basic-player"
 version = "0.1.0"
 edition = "2024"
+
+[dependencies]
+socha = { path = "../../../" }
+
+[[bin]]
+name = "basic-player"
+path = "../../../examples/basic_player/main.rs"
 
 [workspace]

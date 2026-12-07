@@ -49,14 +49,59 @@ jobs:
           path: ${{ runner.temp }}/cli-client/cli-client-${{ matrix.platform }}.zip
           if-no-files-found: error
 
+  backend-assets:
+    name: Backend assets
+    runs-on: ubuntu-24.04
+    outputs:
+      backend_available: ${{ steps.backend.outputs.backend_available }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Restore latest backend assets cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/backend
+          key: cli-backend-assets-lookup-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            cli-backend-assets-v1-${{ runner.os }}-
+            backend-assets-v1-${{ runner.os }}-
+
+      - name: Download latest backend test assets
+        id: backend
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/download_backend_assets.sh
+
+      - name: Cache backend assets
+        if: ${{ steps.backend.outputs.cache_save == 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/backend
+          key: cli-backend-assets-v1-${{ runner.os }}-${{ steps.backend.outputs.release_id }}
+
+      - name: Upload backend assets
+        if: ${{ steps.backend.outputs.backend_available == 'true' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: cli-backend-assets
+          path: ${{ runner.temp }}/backend
+          if-no-files-found: error
+
+      - name: Warn when backend assets are unavailable
+        if: ${{ steps.backend.outputs.backend_available != 'true' }}
+        run: echo "::warning::CLI client integration tests were not run because backend assets were unavailable."
+
   test:
-    name: Run compiled clients on Ubuntu x86
-    needs: build
+    name: Test clients against Java server
+    needs: [build, backend-assets]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v5
+
       - name: Download compiled clients
-        id: download
+        id: download-clients
         continue-on-error: true
         uses: actions/download-artifact@v7
         with:
@@ -64,53 +109,32 @@ jobs:
           path: ${{ runner.temp }}/cli-clients
           merge-multiple: true
 
-      - name: Execute each compiled client
+      - name: Download backend assets artifact
+        if: ${{ always() && needs.backend-assets.outputs.backend_available == 'true' }}
+        uses: actions/download-artifact@v7
+        with:
+          name: cli-backend-assets
+          path: ${{ runner.temp }}/backend
+
+      - name: Run each compiled client against the test server
+        if: ${{ always() && needs.backend-assets.outputs.backend_available == 'true' }}
         env:
           CLIENTS_DIR: ${{ runner.temp }}/cli-clients
-          TEST_DIR: ${{ runner.temp }}/cli-client-tests
-          DOWNLOAD_OUTCOME: ${{ steps.download.outcome }}
-        run: |
-          set -uo pipefail
-          tested=0
-          failed=0
+          DOWNLOAD_OUTCOME: ${{ steps.download-clients.outcome }}
+          SERVER_DIR: ${{ runner.temp }}/backend/server
+          RANDOM_PLAYER_JAR: ${{ runner.temp }}/backend/randomplayer.jar
+        run: bash .github/scripts/test_cli_clients.sh
 
-          for platform in ubuntu-x86 ubuntu-arm windows-x86 windows-arm; do
-            archive="$CLIENTS_DIR/cli-client-$platform.zip"
-            if [[ ! -f "$archive" ]]; then
-              echo "No compiled client artifact found for $platform; skipping"
-              continue
-            fi
+      - name: Warn when backend assets are unavailable
+        if: ${{ always() && needs.backend-assets.outputs.backend_available != 'true' }}
+        run: echo "::warning::CLI client integration tests were skipped because backend assets were unavailable."
 
-            tested=$((tested + 1))
-            client_dir="$TEST_DIR/$platform"
-            if ! mkdir -p "$client_dir" || ! unzip -q "$archive" -d "$client_dir"; then
-              echo "::error::Could not unpack $platform client"
-              failed=1
-              continue
-            fi
-
-            if ! output="$(cd "$client_dir" && sh start.sh)"; then
-              echo "::error::$platform client failed to run"
-              failed=1
-              continue
-            fi
-
-            if [[ "$output" != "CLI cross-compilation smoke test" ]]; then
-              echo "::error::Unexpected output from $platform client: $output"
-              failed=1
-              continue
-            fi
-            echo "$platform client ran successfully"
-          done
-
-          if [[ "$DOWNLOAD_OUTCOME" != "success" ]]; then
-            echo "::error::Could not download compiled client artifacts"
-            failed=1
-          fi
-
-          if [[ "$tested" -eq 0 ]]; then
-            echo "::error::No compiled client artifacts were available to test"
-            failed=1
-          fi
-
-          exit "$failed"
+      - name: Upload CLI integration logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: cli-client-integration-logs
+          path: |
+            ${{ runner.temp }}/cli-client-integration-logs/
+            ${{ runner.temp }}/backend/server/**/log/**
+          if-no-files-found: warn
