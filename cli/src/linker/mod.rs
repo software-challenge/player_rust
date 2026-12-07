@@ -1,7 +1,8 @@
 //! Cross-target linker preparation for `cargo build`.
 //!
-//! The platform-specific parts live in [`linux`] and [`windows`]: Linux
-//! hosts use a GNU cross compiler, Windows hosts download and wrap Zig.
+//! The platform-specific parts live in the linux and windows submodules
+//! (compiled per host): Linux hosts use a GNU cross compiler, Windows hosts
+//! download and wrap Zig.
 
 #[cfg(not(windows))]
 pub mod linux;
