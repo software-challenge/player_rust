@@ -9,7 +9,9 @@
       - Stop publishing job if yanked dependency appears in lock file
       - Added option to ignore yanked dependencies in lock file
    - Deactivate auto open pr draft 
-
+   - CI
+      - Greatly improved MSRV job speed by caching the MSRV binary
+ 
 # Fixes
 
 ## [27.2.3]
