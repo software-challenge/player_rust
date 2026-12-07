@@ -17,6 +17,23 @@
 # Fixes
 - [#24](https://github.com/software-challenge/player_rust/issues/24) Error handling
 
+## [27.2.4]
+
+# Changes
+- Github Actions
+   - Publishing
+      - Lockfile isnt changed when publishing anymore
+      - Stop publishing job if yanked dependency appears in lock file
+      - Added option to ignore yanked dependencies in lock file
+   - Deactivate auto open pr draft    
+   - CI
+      - Greatly improved MSRV job speed by caching the MSRV binary
+      - Improve cache names for better caching
+      - Cache backend assets and use in case of download failure of new assets
+      - Update artifact upload and download to not use deprecated Node.js 20 anymore
+ 
+# Fixes
+
 ## [27.2.3]
 
 # Changes

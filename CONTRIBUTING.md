@@ -1,6 +1,20 @@
 # Entwicklerdokumentation
 
-## Commits
+## Contributing
+
+Wir arbeiten mit Feature-Branches.
+
+Wenn etwas verändert oder ergänzt werden soll, wird ein neuer Branch angelegt, der sich an die Namenskonvention der [Commits](#commits) anlehnt.
+
+Ein Feature-Branch sollte möglichst nur Änderungen enthalten, die sich aus dem Namen des Branches ableiten lassen. Für kleine Änderungen kann es sinnvoll sein, diese zusammen mit anderen Änderungen im selben Branch zu machen, damit nicht unnötig viel Aufwand entsteht.
+
+In einem Feature-Branch muss die Versionsnummer in `Cargo.toml` nach den Regeln der [Versionierung](#versionierung) angepasst werden. Zusätzlich muss ein Eintrag für diese Version im `Changelog.md` erstellt werden.
+
+Das sorgt dafür, dass manuelle Veröffentlichungen und Nightly-Releases sauber funktionieren.
+
+Ein Draft-Pull-Request sollte zeitnah nach der Erstellung eines Feature-Branches geöffnet werden, weil nur dann die [CI](#ci) auf dem Branch ausgeführt wird.
+
+### Commits
 
 Commits sollten in folgendem Format geschrieben werden: `prefix: Kurze Beschreibung`.
 Der Prefix wird vollständig kleingeschrieben. Die Beschreibung beginnt mit einem Großbuchstaben.
@@ -17,6 +31,22 @@ Wir verwenden folgende Prefixe. Wenn keiner passt, verwende den am besten passen
 | build | Ändert den Build-Prozess, Abhängigkeiten oder die CI-Konfiguration. |
 | docs | Änderungen an der Readme, der Dokumentation oder ähnlichem. |
 | chore | Umfasst sonstige Wartungsarbeiten und Änderungen, die keinem anderen Prefix zuzuordnen sind. |
+
+*Dies muss nicht perfekt eingehalten werden. Sich daran zu orientieren, hilft aber, den Überblick zu behalten und Änderungen rückblickend einfacher nachzuvollziehen.*
+
+### Programmierstil
+
+#### Datenkapselung
+
+Bei neuen Structs sollten Felder grundsätzlich privat bleiben und Zugriffe über eine passende öffentliche API erfolgen. So können wir Prüfungen und Regeln auch dann in den Methoden ergänzen, wenn sie heute noch nicht erforderlich sind. Die API-Nutzung in bestehenden Projekten muss dadurch voraussichtlich nicht stark verändert werden. Öffentliche Felder sollten eine bewusste Ausnahme bleiben, etwa bei einfachen Werttypen, bei denen direkter Zugriff Teil der gewünschten API ist.
+
+Beispiele aus Blokus 2027:
+
+- `Board` verbirgt sein Spielfeld und bietet Methoden zum Lesen und Ändern an.
+- `GameState` und `Piece` haben private Felder, stellen aber auch Setter bereit, die Werte derzeit ungeprüft ändern. Die Methoden bieten einen zentralen Ansatzpunkt, falls solche Änderungen künftig geprüft werden müssen.
+- `Coordinate` und `Move` haben öffentliche Felder und erlauben damit direkten Feldzugriff. Bei `Coordinate` ist das für einen einfachen Werttyp eine mögliche bewusste Ausnahme.
+
+Der Rust-Compiler ist ziemlich gut darin, solche Fehler zu erkennen. Das sollte keinesfalls zu einer geringeren Effizienz führen und ermöglicht zugleich, Datenveränderungen bei Bedarf im Verlauf einer Saison zu kontrollieren, ohne die API ändern zu müssen.
 
 ## Ordnerstruktur
 
@@ -81,18 +111,6 @@ Für alle Anpassungen an ein neues Spiel sollten unbedingt passende Tests hinzug
 
 TBD
 
-## Programmierstil
-
-### Datenkapselung
-
-Bei neuen Structs sollten Felder grundsätzlich privat bleiben und Zugriffe über eine passende öffentliche API erfolgen. So können wir Prüfungen und Regeln auch dann in den Methoden ergänzen, wenn sie heute noch nicht erforderlich sind. Die API-Nutzung in bestehenden Projekten muss dadurch voraussichtlich nicht stark verändert werden. Öffentliche Felder sollten eine bewusste Ausnahme bleiben, etwa bei einfachen Werttypen, bei denen direkter Zugriff Teil der gewünschten API ist.
-
-Beispiele aus Blokus 2027:
-
-- `Board` verbirgt sein Spielfeld und bietet Methoden zum Lesen und Ändern an.
-- `GameState` und `Piece` haben private Felder, stellen aber auch Setter bereit, die Werte derzeit ungeprüft ändern. Die Methoden bieten einen zentralen Ansatzpunkt, falls solche Änderungen künftig geprüft werden müssen.
-- `Coordinate` und `Move` haben öffentliche Felder und erlauben damit direkten Feldzugriff. Bei `Coordinate` ist das für einen einfachen Werttyp eine mögliche bewusste Ausnahme.
-
 ## Beispiele ausführen
 
 Da es sich bei diesem Projekt um eine Bibliothek handelt, lässt es sich nicht direkt ausführen.
@@ -113,6 +131,17 @@ Zum entwickeln dieser Bibliothek wird nur Rust und Cargo (wird automatisch mit i
 Es wird mindestens die Rust-Version <!-- rust-version -->1.88<!-- /rust-version --> benötigt, alle Versionen darüber, die zur <!-- edition -->2024<!-- /edition --> Edition gehören, sollten auch funktionieren.
 Ob die Rust-Version ausreicht wird durch den [MSRV CI Job](#ci) bei jeder Pull Request und jeden Commit auf main überprüft.
 
+## Versionierung
+
+Das Versionsformat lautet:
+
+`saison.breaking-changes.fixes-features-and-co`
+
+Beispiel für `27.1.2`:
+- `27`: Saison 2026/27
+- `1`: Es wurde eine Änderung an der Schüler-API vorgenommen.
+- `2`: Nach dieser Änderung wurden zwei Versionen mit normalen Änderungen veröffentlicht.
+
 ## Workflows
 
 Die Versionen von Ubuntu und Java sind fest gesetzt, damit neue Versionen nicht unvorhergesehen bestehende Workflows beschädigen.
@@ -131,47 +160,19 @@ Die CI prüft den Code mit den folgenden Schritten:
 
 #### Example Integration Test
 
-Dieser Task lässt alle Examples der Rust-Bibliothek gegen den Java Random Player spielen, um zu prüfen, ob sie funktionieren und ob mögliche Fehler erkannt werden, die von den normalen Tests nicht gefunden werden.
+Dieser Job lässt alle in Cargo definierten Examples nacheinander gegen den [Java-Server und den Java Random Player](https://github.com/software-challenge/backend/releases) spielen. Der Server wird einmal gestartet; für jedes Example wird ein Random Player gestartet und das Example mit `cargo run --locked --all-features` ausgeführt.
 
-Dieser Task hatte in der Vergangenheit beim Herunterladen des [Java-Servers und Random Players](https://github.com/software-challenge/backend/releases) öfter Probleme.
-Das wurde verbessert und in Download und eigentliche Ausführung aufgeteilt, damit besser angezeigt werden kann, wo genau ein Fehler aufgetreten ist.
+Der Backend-Assets-Job stellt zunächst den zuletzt gespeicherten Backend-Assets-Cache wieder her und prüft über die GitHub API, ob dessen Release-ID mit der ID des neuesten Backend-Releases übereinstimmt. Ist das der Fall, werden die Assets aus dem Cache verwendet. Andernfalls lädt der Job das Server-ZIP und die Random-Player-JAR herunter, prüft sie und speichert sie im Cache. Schlagen API-Abfrage, Download oder Prüfung fehl, verwendet der Job vorhandene gültige Cache-Assets und gibt eine Warnung aus. Verfügbare Assets werden als Artifact an den Integrationstest-Job übergeben.
 
-Wenn beim Download ein 4xx-HTTP-Status auftritt, wird der Download-Task als fehlgeschlagen markiert und der Example Integration Test übersprungen. Wenn ein anderer Status als ein 2xx-HTTP-Status auftritt, wird der Example Integration Test ebenfalls übersprungen.
+Sind keine gültigen Cache-Assets verfügbar, führt ein 4xx-HTTP-Status bei der API-Abfrage oder beim Download zum Fehlschlag des Backend-Assets-Jobs. Bei anderen HTTP-Fehlern oder fehlenden beziehungsweise unvollständigen Assets wird der Job mit einer Warnung abgeschlossen und der Integration-Test übersprungen.
 
-## Veröffentlichen
+Der Integration-Test hat ein Zeitlimit von fünf Minuten. Test- und Server-Logs werden am Ende als Workflow-Artefakt hochgeladen, auch wenn ein Test fehlschlägt.
+
+### Veröffentlichen
 
 Eine neue Version wird über den Workflow "Release" in GitHub Actions veröffentlicht.
 Dabei läuft die CI durch. Außerdem wird geprüft, ob die Versionsnummer in `Cargo.toml` aktualisiert wurde und ob ein passender Eintrag im Changelog vorhanden ist.
 
-## Nightly-Veröffentlichung
+### Nightly-Veröffentlichung
 
 Wenn es Änderungen auf `main` gibt, die noch nicht in einer vollständigen Release-Version oder einer Nightly-Version enthalten sind, wird automatisch um 4 Uhr eine Nightly-Version veröffentlicht.
-
-## Contributing
-
-Wir arbeiten mit Feature-Branches.
-
-Wenn etwas verändert oder ergänzt werden soll, wird ein neuer Branch angelegt, der sich an die Namenskonvention der [Commits](#commits) anlehnt.
-
-Ein Feature-Branch sollte möglichst nur Änderungen enthalten, die sich aus dem Namen des Branches ableiten lassen. Für kleine Änderungen kann es sinnvoll sein, diese zusammen mit anderen Änderungen im selben Branch zu machen, damit nicht unnötig viel Aufwand entsteht.
-
-In einem Feature-Branch muss die Versionsnummer in `Cargo.toml` nach den Regeln der [Versionierung](#versionierung) angepasst werden. Zusätzlich muss ein Eintrag für diese Version im `Changelog.md` erstellt werden.
-
-Das sorgt dafür, dass manuelle Veröffentlichungen und Nightly-Releases sauber funktionieren.
-
-Für Feature-Branches wird automatisch ein Draft-PR erstellt. In diesem PR steht eine Checkliste, die geprüft werden sollte, auch wenn kein automatischer Draft-PR verwendet wird:
-- [ ] Versionsnummer in `Cargo.toml` aktualisiert?
-- [ ] Changelog-Eintrag für die Änderungen vorhanden?
-- [ ] Versionsnummer früherer PRs für das nächste Release aktualisiert?
-- [ ] Zusammenfassung, was der PR verändert?
-
-## Versionierung
-
-Das Versionsformat lautet:
-
-`saison.breaking-changes.fixes-features-and-co`
-
-Beispiel für `27.1.2`:
-- `27`: Saison 2026/27
-- `1`: Es wurde eine Änderung an der Schüler-API vorgenommen.
-- `2`: Nach dieser Änderung wurden zwei Versionen mit normalen Änderungen veröffentlicht.
