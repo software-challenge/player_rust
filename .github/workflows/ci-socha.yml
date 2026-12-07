@@ -88,7 +88,7 @@ jobs:
 
       - name: Upload backend assets
         if: ${{ steps.backend.outputs.backend_available == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: backend-assets
           path: ${{ runner.temp }}/backend
@@ -112,6 +112,15 @@ jobs:
         with:
           toolchain: stable
 
+      - name: Cache Cargo registry and build output
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-example-integration-${{ hashFiles('**/Cargo.lock') }}
+
       - name: Install Java
         uses: actions/setup-java@v5
         with:
@@ -119,7 +128,7 @@ jobs:
           java-version: "21"
 
       - name: Download backend test assets artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           name: backend-assets
           path: ${{ runner.temp }}/backend
@@ -129,3 +138,13 @@ jobs:
           SERVER_DIR: ${{ runner.temp }}/backend/server
           RANDOM_PLAYER_JAR: ${{ runner.temp }}/backend/randomplayer.jar
         run: bash .github/scripts/test_examples.sh
+
+      - name: Upload example integration logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: example-integration-logs
+          path: |
+            ${{ runner.temp }}/example-integration-logs/
+            ${{ runner.temp }}/backend/server/**/log/**
+          if-no-files-found: warn

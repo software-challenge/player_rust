@@ -1,5 +1,29 @@
 # Changelog
 
+## [27.2.3]
+
+# Changes
+- Fixed round number calculation in edge case
+
+# Fixes
+- [#71](https://github.com/software-challenge/player_rust/issues/71)
+
+## [27.2.2]
+
+# Changes
+- Skip moves are now handled correctly
+- `gamerulelogic::get_possible_moves()` now includes the skip move to match its description
+- Added example that skips moves
+- Test
+   - Test if skip moves are handled correctly
+- CI / Example Integration Test
+   - Uploads all logs into a artifact for easier debugging
+   - Caches cargo to hopefully run faster
+
+# Fixes
+- [#68](https://github.com/software-challenge/player_rust/issues/68)
+- Include skip move in `gamerulelogic::get_possible_moves()` to match its description
+
 ## [27.2.1]
 
 # Changes
