@@ -53,6 +53,12 @@ jobs:
     with:
       package: ${{ matrix.package }}
 
+  ci-cli:
+    name: CI-CLI
+    needs: select-packages
+    if: ${{ contains(needs.select-packages.outputs.packages, '"socha-cli"') }}
+    uses: ./.github/workflows/ci-cli.yml
+
   ci-socha:
     name: CI-Socha
     needs: select-packages

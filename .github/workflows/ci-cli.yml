@@ -1,0 +1,80 @@
+name: CI-CLI
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build client (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-x86
+            runner: ubuntu-24.04
+          - platform: ubuntu-arm
+            runner: ubuntu-24.04-arm
+          - platform: windows-x86
+            runner: windows-2025
+          - platform: windows-arm
+            runner: windows-11-arm
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: stable
+
+      - name: Build client with the CLI
+        shell: bash
+        env:
+          CLIENT_OUTPUT_DIR: ${{ runner.temp }}/cli-client
+        run: |
+          mkdir -p "$CLIENT_OUTPUT_DIR"
+          cargo run --locked --package socha-cli -- \
+            --input .github/fixtures/cli-client/Cargo.toml \
+            --output "$CLIENT_OUTPUT_DIR/cli-client-${{ matrix.platform }}" \
+            --strategy gnu-dynamic \
+            --auto-install-target
+
+      - name: Upload compiled client
+        uses: actions/upload-artifact@v6
+        with:
+          name: cli-client-${{ matrix.platform }}
+          path: ${{ runner.temp }}/cli-client/cli-client-${{ matrix.platform }}.zip
+          if-no-files-found: error
+
+  test:
+    name: Run compiled clients on Ubuntu x86
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download compiled clients
+        uses: actions/download-artifact@v7
+        with:
+          pattern: cli-client-*
+          path: ${{ runner.temp }}/cli-clients
+          merge-multiple: true
+
+      - name: Execute each compiled client
+        env:
+          CLIENTS_DIR: ${{ runner.temp }}/cli-clients
+          TEST_DIR: ${{ runner.temp }}/cli-client-tests
+        run: |
+          set -euo pipefail
+          for platform in ubuntu-x86 ubuntu-arm windows-x86 windows-arm; do
+            client_dir="$TEST_DIR/$platform"
+            mkdir -p "$client_dir"
+            unzip -q "$CLIENTS_DIR/cli-client-$platform.zip" -d "$client_dir"
+            output="$(cd "$client_dir" && sh start.sh)"
+            if [[ "$output" != "CLI cross-compilation smoke test" ]]; then
+              echo "::error::Unexpected output from $platform client: $output"
+              exit 1
+            fi
+            echo "$platform client ran successfully"
+          done
