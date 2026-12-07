@@ -101,7 +101,13 @@ run_client() {
 
 failed=0
 tested=0
-for platform in ubuntu-x86 ubuntu-arm windows-x86 windows-arm; do
+for platform in \
+  ubuntu-x86 \
+  ubuntu-arm \
+  windows-x86 \
+  windows-arm \
+  linux-musl \
+  ubuntu-x86-alternate-loader; do
   archive="$CLIENTS_DIR/cli-client-$platform.zip"
   if [[ ! -f "$archive" ]]; then
     echo "No compiled client artifact found for $platform; skipping"
