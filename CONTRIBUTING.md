@@ -170,14 +170,48 @@ Das heißt aber auch: Es sollte regelmäßig geprüft werden, ob diese Versionen
 
 ### CI
 
-Die CI prüft den Code mit den folgenden Schritten:
-- Sie führt die Tests mit den Standard-Features aus.
-- Sie prüft mit [MSRV](https://crates.io/crates/cargo-msrv), ob die angegebene minimale Rust-Version korrekt ist.
-  - Wenn nicht, wird die tatsächlich erforderliche Mindestversion automatisch ermittelt. Diese ist dem fehlgeschlagenen Workflow zu entnehmen.
-- Sie führt [Clippy](https://doc.rust-lang.org/clippy/) aus, eine Code Analyse für Rust. In der CI werden Warnungen wie Fehler behandelt.
-- Sie lässt alle Beispiele gegen den Java Random Player spielen.
-- Sie prüft, ob die in `README.md` und `CONTRIBUTING.md` angegebene minimale Rust-Version, die Rust-Edition und die Beispielcodes zu den Angaben in `Cargo.toml` und den Beispielen passen.
-- Sie prüft bei Pull Requests auf `main`, ob das Changelog und die Version in `Cargo.toml` angepasst wurden.
+Die CI ist in mehrere Workflows aufgeteilt. Der Einstiegspunkt ist `ci.yml`, der anhand der geänderten Dateien nur die betroffene Crate prüft.
+
+**Auswahl der betroffenen Crate.** Der erste Job `select-packages` bestimmt anhand der geänderten Dateien, welche Crate betroffen ist:
+
+| **Geänderte Dateien** | **Betroffene Crate** |
+| :--- | :--- |
+| `.github/` | `socha` + `socha-cli` |
+| nur Dateien unter `cli/` | `socha-cli` |
+| alle anderen Dateien | `socha` |
+
+Damit laufen für Library-Änderungen keine CLI-Jobs und umgekehrt — die CI bleibt schnell und die Jobs sind sauber in library-spezifische und cli-spezifische Teile getrennt.
+
+#### CI-Shared (`ci-shared.yml`)
+
+Dieser Workflow läuft für jedes betroffene Crate und führt aus:
+
+- **Test**: `cargo test` mit den Standard-Features.
+- **Code quality**: [Clippy](https://doc.rust-lang.org/clippy/), eine Code-Analyse für Rust — Warnungen werden wie Fehler behandelt. (Der Format-Check ist deaktiviert, bis die bestehende Formatierung bereinigt ist.)
+- **Build**: Build des Crates (Debug) sowie ein Doku-Build mit `cargo doc` — auch hier werden Warnungen wie Fehler behandelt.
+
+#### CI-Socha (`ci-socha.yml`)
+
+Zusätzliche Checks, die nur für die Bibliothek relevant sind:
+
+- **Test (Debug-Features)**: Test mit den Debug-Features.
+- **MSRV**: Mit [MSRV](https://crates.io/crates/cargo-msrv) wird geprüft, ob die angegebene minimale Rust-Version korrekt ist. Wenn nicht, wird die tatsächlich erforderliche Mindestversion automatisch ermittelt. Diese ist dem fehlgeschlagenen Workflow zu entnehmen.
+- **README**: Es wird geprüft, ob die in `README.md` und `CONTRIBUTING.md` angegebene minimale Rust-Version, die Rust-Edition und die Beispielcodes zu den Angaben in `Cargo.toml` und den Beispielen passen.
+- **Example Integration Test**: Siehe unten.
+
+#### CI-CLI (`ci-cli.yml`)
+
+Zusätzliche Checks, die nur für die CLI relevant sind. Die Build-Jobs bauen den Beispielspieler aus `.github/fixtures/cli-client` mit der CLI und laden das Ergebnis als Artifact hoch.
+
+- **Build (Matrix)**: Der Beispielspieler wird mit der CLI (`--strategy gnu-dynamic`, `--auto-install-target`) auf vier Plattformen gebaut: Linux x86_64, Linux ARM64, Windows x86_64 und Windows ARM64. Der Zig-Download (Windows) und die Cross-Toolchain-Pakete (Linux ARM64) werden gecacht, damit die Runs nicht jedes Mal neu herunterladen müssen.
+- **Build (musl)**: Der Beispielspieler wird innerhalb einer Alpine-Container-Umgebung gebaut. Damit wird geprüft, dass die CLI auf einem musl-Host funktioniert und einen musl-Client erzeugt.
+- **Build (alternativer glibc-Loader)**: Der Beispielspieler wird bewusst mit einem nicht-standardmäßigen dynamischen Loader-Pfad gebaut, um den Fallback auf `gnu-static` auszulösen und zu überprüfen, dass dieser funktioniert.
+- **Test**: Alle erfolgreich gebauten Clients werden nacheinander gegen den Java-Testserver gespielt. Die Backend-Assets (Server und Random Player) werden wie beim [Example Integration Test](#example-integration-test) heruntergeladen und gecacht. Test- und Server-Logs werden als Workflow-Artefakt hochgeladen, auch wenn ein Test fehlschlägt.
+  - Sind die Backend-Assets nicht verfügbar, wird der Test mit einer Warnung übersprungen — die CI schlägt dann nicht fehl.
+
+#### Release-Metadaten
+
+Bei Pull Requests auf `main`, die die Bibliothek betreffen, prüft die CI zusätzlich, ob das Changelog und die Version in `Cargo.toml` angepasst wurden.
 
 #### Example Integration Test
 
