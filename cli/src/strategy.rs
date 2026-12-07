@@ -9,10 +9,7 @@ pub enum BuildStrategy {
 
 impl BuildStrategy {
     pub fn target(&self) -> &'static str {
-        match self {
-            BuildStrategy::GnuDynamic | BuildStrategy::GnuStatic => "x86_64-unknown-linux-gnu",
-            BuildStrategy::MuslStatic => "x86_64-unknown-linux-musl",
-        }
+        target_for_arch(std::env::consts::ARCH, *self)
     }
     /// RUSTFLAGS to set, if any.
     pub fn rustflags(&self) -> Option<&'static str> {
@@ -29,6 +26,22 @@ impl BuildStrategy {
             "musl-static" | "musl"  => Ok(Self::MuslStatic),
             other => Err(SochaError::UnidentifiedHost(format!("invalid strategy `{other}`"))),
         }
+    }
+}
+
+fn target_for_arch(arch: &str, strategy: BuildStrategy) -> &'static str {
+    let target_arch = match arch {
+        "aarch64" => "aarch64",
+        _ => "x86_64",
+    };
+
+    match (target_arch, strategy) {
+        ("aarch64", BuildStrategy::GnuDynamic | BuildStrategy::GnuStatic) => {
+            "aarch64-unknown-linux-gnu"
+        }
+        ("aarch64", BuildStrategy::MuslStatic) => "aarch64-unknown-linux-musl",
+        (_, BuildStrategy::GnuDynamic | BuildStrategy::GnuStatic) => "x86_64-unknown-linux-gnu",
+        (_, BuildStrategy::MuslStatic) => "x86_64-unknown-linux-musl",
     }
 }
 
@@ -70,4 +83,37 @@ pub fn is_target_installed(strategy: BuildStrategy) -> Result<bool> {
     let stdout = String::from_utf8_lossy(&rustc_out.stdout);
 
     Ok(stdout.contains(strategy.target()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BuildStrategy, target_for_arch};
+
+    #[test]
+    fn aarch64_targets_are_selected() {
+        assert_eq!(
+            target_for_arch("aarch64", BuildStrategy::GnuDynamic),
+            "aarch64-unknown-linux-gnu"
+        );
+        assert_eq!(
+            target_for_arch("aarch64", BuildStrategy::GnuStatic),
+            "aarch64-unknown-linux-gnu"
+        );
+        assert_eq!(
+            target_for_arch("aarch64", BuildStrategy::MuslStatic),
+            "aarch64-unknown-linux-musl"
+        );
+    }
+
+    #[test]
+    fn x86_targets_remain_unchanged() {
+        assert_eq!(
+            target_for_arch("x86_64", BuildStrategy::GnuDynamic),
+            "x86_64-unknown-linux-gnu"
+        );
+        assert_eq!(
+            target_for_arch("x86_64", BuildStrategy::MuslStatic),
+            "x86_64-unknown-linux-musl"
+        );
+    }
 }
