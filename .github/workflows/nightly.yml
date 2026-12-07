@@ -1,8 +1,9 @@
 name: Nightly
 
 on:
-  schedule:
-    - cron: "0 4 * * *"
+  # Schedule temporarily deaktiviert — Nightly-Publishing läuft aktuell nicht automatisch.
+  # schedule:
+  #   - cron: "0 4 * * *"
   workflow_dispatch:
     inputs:
       force:
