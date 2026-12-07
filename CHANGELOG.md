@@ -13,6 +13,7 @@
       - Greatly improved MSRV job speed by caching the MSRV binary
       - Improve cache names for better caching
       - Cache backend assets and use in case of download failure of new assets
+      - Update artifact upload and download to not use deprecated Node.js 20 anymore
  
 # Fixes
 
