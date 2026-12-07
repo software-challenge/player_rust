@@ -1,9 +1,10 @@
 name: Automatically create draft PR
 
-on:
-  push:
-    branches-ignore:
-      - main
+# Uncomment to reactivate
+# on:
+#   push:
+#     branches-ignore:
+#       - main
 
 permissions:
   contents: read
