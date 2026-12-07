@@ -230,4 +230,8 @@ Dabei läuft die CI durch. Außerdem wird geprüft, ob die Versionsnummer in `Ca
 
 ### Nightly-Veröffentlichung
 
+> [!WARNING]
+>
+> Aktuell deaktiviert, weil es keinen Sinn dadrinn gibt und zu viele Probleme macht.
+
 Wenn es Änderungen auf `main` gibt, die noch nicht in einer vollständigen Release-Version oder einer Nightly-Version enthalten sind, wird automatisch um 4 Uhr eine Nightly-Version veröffentlicht.
