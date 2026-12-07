@@ -109,6 +109,29 @@ Für alle Anpassungen an ein neues Spiel sollten unbedingt passende Tests hinzug
 
 TBD
 
+## Ordnerstruktur der CLI
+
+Die CLI (`socha-cli` im Unterordner `cli/`) baut und paketiert Spieler. Sie ist ein eigenständiges Crate im selben Workspace und wird unabhängig von der Bibliothek versioniert.
+
+```
+cli/
+├── Cargo.toml
+└── src/
+    ├── lib.rs            # deklariert die Module und re-exportiert die öffentliche API
+    ├── main.rs           # Einstiegspunkt: Argumente parsen, Build-Ablauf steuern
+    ├── cliargs.rs        # die Befehlszeilenargumente (clap)
+    ├── error.rs          # der SochaError-Typ, den die gesamte CLI verwendet
+    ├── strategy.rs       # Build-Strategien (gnu-dynamic/gnu-static/musl-static) + Host-Erkennung
+    ├── build.rs          # cargo build, Binärdatei aufsuchen, Zip-Paket erzeugen
+    ├── verify.rs         # prüft das dynamische Linking des gebauten Binaries
+    └── linker/           # Vorbereitung des Cross-Linkers
+        ├── mod.rs        # platformunabhängig: apply_cross_linker
+        ├── linux.rs      # Linux: GNU-Cross-Compiler, Installation via apt-get
+        └── windows.rs    # Windows: Zig-Download und Linker-Wrapper
+```
+
+Die plattformabhängigen Teile liegen in `linker/linux.rs` bzw. `linker/windows.rs` und werden per `#[cfg]` jeweils nur auf der passenden Plattform kompiliert (`windows.rs` zusätzlich im Testmodus). Tests liegen direkt neben dem jeweiligen Code, nicht in `lib.rs`.
+
 ## Beispiele ausführen
 
 Da es sich bei diesem Projekt um eine Bibliothek handelt, lässt es sich nicht direkt ausführen.
