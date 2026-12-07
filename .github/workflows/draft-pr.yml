@@ -1,5 +1,9 @@
 name: Automatically create draft PR
 
+# Deactivated
+on:
+  workflow_dispatch:
+
 # Uncomment to reactivate
 # on:
 #   push:
