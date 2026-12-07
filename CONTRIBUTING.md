@@ -158,12 +158,13 @@ Die CI prüft den Code mit den folgenden Schritten:
 
 #### Example Integration Test
 
-Dieser Task lässt alle Examples der Rust-Bibliothek gegen den Java Random Player spielen, um zu prüfen, ob sie funktionieren und ob mögliche Fehler erkannt werden, die von den normalen Tests nicht gefunden werden.
+Dieser Job lässt alle in Cargo definierten Examples nacheinander gegen den [Java-Server und den Java Random Player](https://github.com/software-challenge/backend/releases) spielen. Der Server wird einmal gestartet; für jedes Example wird ein Random Player gestartet und das Example mit `cargo run --locked --all-features` ausgeführt.
 
-Dieser Task hatte in der Vergangenheit beim Herunterladen des [Java-Servers und Random Players](https://github.com/software-challenge/backend/releases) öfter Probleme.
-Das wurde verbessert und in Download und eigentliche Ausführung aufgeteilt, damit besser angezeigt werden kann, wo genau ein Fehler aufgetreten ist.
+Der Backend-Assets-Job stellt zunächst den zuletzt gespeicherten Backend-Assets-Cache wieder her und prüft über die GitHub API, ob dessen Release-ID mit der ID des neuesten Backend-Releases übereinstimmt. Ist das der Fall, werden die Assets aus dem Cache verwendet. Andernfalls lädt der Job das Server-ZIP und die Random-Player-JAR herunter, prüft sie und speichert sie im Cache. Schlagen API-Abfrage, Download oder Prüfung fehl, verwendet der Job vorhandene gültige Cache-Assets und gibt eine Warnung aus. Verfügbare Assets werden als Artifact an den Integrationstest-Job übergeben.
 
-Wenn beim Download ein 4xx-HTTP-Status auftritt, wird der Download-Task als fehlgeschlagen markiert und der Example Integration Test übersprungen. Wenn ein anderer Status als ein 2xx-HTTP-Status auftritt, wird der Example Integration Test ebenfalls übersprungen.
+Sind keine gültigen Cache-Assets verfügbar, führt ein 4xx-HTTP-Status bei der API-Abfrage oder beim Download zum Fehlschlag des Backend-Assets-Jobs. Bei anderen HTTP-Fehlern oder fehlenden beziehungsweise unvollständigen Assets wird der Job mit einer Warnung abgeschlossen und der Integration-Test übersprungen.
+
+Der Integration-Test hat ein Zeitlimit von fünf Minuten. Test- und Server-Logs werden am Ende als Workflow-Artefakt hochgeladen, auch wenn ein Test fehlschlägt.
 
 ### Veröffentlichen
 
