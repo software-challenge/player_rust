@@ -193,6 +193,7 @@ fn install_x86_64_gnu_cross_linker() -> Result<()> {
             "--no-install-recommends",
             "-y",
             "gcc-x86-64-linux-gnu",
+            "libc6-dev-amd64-cross",
         ][..],
     ] {
         let status = Command::new(program)
