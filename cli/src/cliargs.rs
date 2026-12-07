@@ -27,6 +27,7 @@ pub struct CliArgs {
     ///
     /// If installed targets cannot be determined, also try installing the selected target.
     /// On Linux ARM64, installing the GNU cross-linker uses apt-get and may require sudo.
+    /// On Windows x86_64/ARM64, Zig is downloaded to the per-user cache.
     #[arg(long)]
     pub auto_install_target: bool,
 }

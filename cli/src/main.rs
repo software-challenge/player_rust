@@ -2,6 +2,9 @@ use clap::Parser;
 use socha_cli::{build, check_dyn_link, cliargs::CliArgs, resolve_bin_name, resolve_bin_path, strategy::{BuildStrategy, resolve_strategy}, zip_client};
 
 fn main() {
+    #[cfg(windows)]
+    run_zig_linker_wrapper();
+
     let args = CliArgs::parse();
 
     let name = resolve_bin_name( &args.input)
@@ -55,4 +58,42 @@ Use --strategy musl-static to build with musl. You may need to install musl tool
     });
 
     println!("Done!");
+}
+
+#[cfg(windows)]
+fn run_zig_linker_wrapper() {
+    use std::ffi::OsStr;
+
+    let is_linker = std::env::current_exe()
+        .ok()
+        .and_then(|path| {
+            path.file_name()
+                .map(|name| name == OsStr::new("socha-cli-linker.exe"))
+        })
+        .unwrap_or(false);
+    if !is_linker {
+        return;
+    }
+
+    let zig = std::env::var_os("SOCHA_CROSS_LINKER_ZIG").unwrap_or_else(|| {
+        eprintln!("SOCHA_CROSS_LINKER_ZIG is not set");
+        std::process::exit(1);
+    });
+    let mut command = std::process::Command::new(zig);
+    command
+        .args([
+            "cc",
+            "-target",
+            "x86_64-linux-gnu.2.17",
+            "-Wl,--dynamic-linker=/lib64/ld-linux-x86-64.so.2",
+        ])
+        .args(std::env::args_os().skip(1));
+
+    match command.status() {
+        Ok(status) => std::process::exit(status.code().unwrap_or(1)),
+        Err(error) => {
+            eprintln!("Could not run Zig as the x86_64 Linux linker: {error}");
+            std::process::exit(1);
+        }
+    }
 }

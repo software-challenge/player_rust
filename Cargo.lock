@@ -950,6 +950,7 @@ version = "1.0.0"
 dependencies = [
  "clap",
  "goblin",
+ "sha2",
  "thiserror",
  "toml",
  "zip",

@@ -1,9 +1,13 @@
 use std::fs::{self, OpenOptions};
+#[cfg(windows)]
+use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use goblin::Object;
+#[cfg(windows)]
+use sha2::{Digest, Sha256};
 use zip::{write::SimpleFileOptions, ZipWriter};
 
 use crate::error::{Result, SochaError};
@@ -94,6 +98,16 @@ pub fn build(path: &Path, strategy: BuildStrategy, features: &Option<String>, au
         }
     }
 
+    #[cfg(windows)]
+    if std::env::var_os("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER").is_none()
+        && windows_zig_linker_for(strategy, std::env::consts::OS, std::env::consts::ARCH)
+    {
+        let (zig, linker) = prepare_windows_zig_linker(auto_install, std::env::consts::ARCH)?;
+        command
+            .env("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER", linker)
+            .env("SOCHA_CROSS_LINKER_ZIG", zig);
+    }
+
     if let Some(flags) = strategy.rustflags() {
         command.env("RUSTFLAGS", flags);
     }
@@ -124,6 +138,152 @@ fn cross_linker_for(strategy: BuildStrategy, os: &str, arch: &str) -> Option<&'s
     } else {
         None
     }
+}
+
+#[cfg(any(windows, test))]
+fn windows_zig_linker_for(strategy: BuildStrategy, os: &str, arch: &str) -> bool {
+    os == "windows"
+        && matches!(arch, "x86_64" | "aarch64")
+        && matches!(
+            strategy,
+            BuildStrategy::GnuDynamic | BuildStrategy::GnuStatic
+        )
+}
+
+#[cfg(windows)]
+const ZIG_VERSION: &str = "0.17.1";
+#[cfg(windows)]
+fn zig_archive_sha256(arch: &str) -> Option<&'static str> {
+    match arch {
+        "x86_64" => Some("b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e"),
+        "aarch64" => Some("4789895bdb1e312a2ea73b2a7c0a0cc8d2ab62ba6976e834a7c54cf443377c15"),
+        _ => None,
+    }
+}
+
+#[cfg(windows)]
+fn prepare_windows_zig_linker(auto_install: bool, host_arch: &str) -> Result<(PathBuf, PathBuf)> {
+    let zig = ensure_windows_zig(auto_install, host_arch)?;
+    let linker = windows_toolchain_cache_dir(host_arch).join("socha-cli-linker.exe");
+    fs::create_dir_all(linker.parent().expect("linker path has a parent"))?;
+    fs::copy(std::env::current_exe()?, &linker)?;
+    Ok((zig, linker))
+}
+
+#[cfg(windows)]
+fn ensure_windows_zig(auto_install: bool, host_arch: &str) -> Result<PathBuf> {
+    if command_is_available("zig") {
+        return Ok(PathBuf::from("zig.exe"));
+    }
+
+    let archive_arch = match host_arch {
+        "x86_64" => "x86_64",
+        "aarch64" => "aarch64",
+        _ => {
+            return Err(SochaError::CrossLinkerInstallFailed {
+                reason: format!(
+                    "Zig downloads are not available for Windows architecture `{host_arch}`"
+                ),
+            });
+        }
+    };
+    let expected_sha256 = zig_archive_sha256(archive_arch).expect("supported Zig architecture");
+    let cache_dir = windows_toolchain_cache_dir(archive_arch);
+    let zig = cache_dir
+        .join(format!("zig-{archive_arch}-windows-{ZIG_VERSION}"))
+        .join("zig.exe");
+    if zig.is_file() {
+        return Ok(zig);
+    }
+
+    if !auto_install {
+        return Err(SochaError::CrossLinkerInstallFailed {
+            reason: "Zig is required for Windows builds; rerun with `--auto-install-target` to download it".to_owned(),
+        });
+    }
+
+    fs::create_dir_all(&cache_dir)?;
+    let archive_path = cache_dir.join(format!("zig-{archive_arch}-{ZIG_VERSION}.zip"));
+    let url = format!(
+        "https://ziglang.org/download/{ZIG_VERSION}/zig-{archive_arch}-windows-{ZIG_VERSION}.zip"
+    );
+    let output_path = powershell_literal(&archive_path.to_string_lossy());
+    let script = format!(
+        "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri '{url}' -OutFile '{output_path}'"
+    );
+    eprintln!("Downloading Zig {ZIG_VERSION} for Windows {archive_arch} GNU linking...");
+    let status = Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            &script,
+        ])
+        .status()
+        .map_err(|error| SochaError::CrossLinkerInstallFailed {
+            reason: format!("failed to download Zig: {error}"),
+        })?;
+    if !status.success() {
+        return Err(SochaError::CrossLinkerInstallFailed {
+            reason: format!("PowerShell failed to download Zig with status {status}"),
+        });
+    }
+
+    let actual_sha256 = sha256_file(&archive_path)?;
+    if actual_sha256 != expected_sha256 {
+        return Err(SochaError::CrossLinkerInstallFailed {
+            reason: format!("downloaded Zig archive checksum mismatch: {actual_sha256}"),
+        });
+    }
+
+    let mut archive = zip::ZipArchive::new(File::open(&archive_path)?)?;
+    archive.extract(&cache_dir)?;
+    drop(archive);
+    fs::remove_file(&archive_path)?;
+
+    if zig.is_file() {
+        Ok(zig)
+    } else {
+        Err(SochaError::CrossLinkerInstallFailed {
+            reason: "Zig archive did not contain the expected zig.exe".to_owned(),
+        })
+    }
+}
+
+#[cfg(windows)]
+fn powershell_literal(value: &str) -> String {
+    value.replace('\'', "''")
+}
+
+#[cfg(windows)]
+fn sha256_file(path: &Path) -> Result<String> {
+    let mut file = File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0; 64 * 1024];
+    loop {
+        let bytes_read = file.read(&mut buffer)?;
+        if bytes_read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..bytes_read]);
+    }
+    let mut hex = String::with_capacity(64);
+    for byte in hasher.finalize() {
+        hex.push(char::from(b"0123456789abcdef"[(byte >> 4) as usize]));
+        hex.push(char::from(b"0123456789abcdef"[(byte & 0x0f) as usize]));
+    }
+    Ok(hex)
+}
+
+#[cfg(windows)]
+fn windows_toolchain_cache_dir(arch: &str) -> PathBuf {
+    std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("socha-cli")
+        .join(format!("zig-{arch}-{ZIG_VERSION}"))
 }
 
 fn ensure_cross_linker(linker: &str, auto_install: bool) -> Result<()> {
@@ -322,7 +482,7 @@ pub fn check_dyn_link(bin_path: &Path) -> Result<bool> {
 
 #[cfg(test)]
 mod tests {
-    use super::cross_linker_for;
+    use super::{cross_linker_for, windows_zig_linker_for};
     use crate::strategy::BuildStrategy;
 
     #[test]
@@ -343,5 +503,34 @@ mod tests {
             cross_linker_for(BuildStrategy::GnuDynamic, "linux", "x86_64"),
             None
         );
+    }
+
+    #[test]
+    fn windows_x86_64_and_arm64_use_zig_for_gnu_targets() {
+        assert!(windows_zig_linker_for(
+            BuildStrategy::GnuDynamic,
+            "windows",
+            "x86_64"
+        ));
+        assert!(windows_zig_linker_for(
+            BuildStrategy::GnuStatic,
+            "windows",
+            "x86_64"
+        ));
+        assert!(!windows_zig_linker_for(
+            BuildStrategy::MuslStatic,
+            "windows",
+            "x86_64"
+        ));
+        assert!(!windows_zig_linker_for(
+            BuildStrategy::GnuDynamic,
+            "windows",
+            "arm"
+        ));
+        assert!(windows_zig_linker_for(
+            BuildStrategy::GnuDynamic,
+            "windows",
+            "aarch64"
+        ));
     }
 }
