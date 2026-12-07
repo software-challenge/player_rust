@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   create-draft-pr:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
 
     env:
       GH_TOKEN: ${{ github.token }}

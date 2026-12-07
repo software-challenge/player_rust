@@ -93,7 +93,7 @@ jobs:
 
   readme:
     name: README
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@v5
 
@@ -106,7 +106,7 @@ jobs:
   release-metadata:
     name: Release metadata
     if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@v5
         with:
