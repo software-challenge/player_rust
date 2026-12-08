@@ -1,5 +1,13 @@
 # Changelog
 
+## [27.2.5]
+
+# Changes
+- Added temporary `on_game_result` to return the game result to a client method. This is a temporary feature to not change the api - should be replaced next season.
+
+# Fixes
+
+
 ## [27.2.4]
 
 # Changes
