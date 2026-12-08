@@ -23,7 +23,6 @@ pub trait Client {
     /// Called after the final result message is received. 
     #[allow(unused_variables)]
     fn on_game_result(&mut self, gameresult: GameResult) {
-        return;
     }
 
     /// Called after the final result message was sent to the client.
