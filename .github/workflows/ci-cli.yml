@@ -1,0 +1,259 @@
+name: CI-CLI
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build client (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-x86
+            runner: ubuntu-24.04
+          - platform: ubuntu-arm
+            runner: ubuntu-24.04-arm
+          - platform: windows-x86
+            runner: windows-2025
+          - platform: windows-arm
+            runner: windows-11-arm
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: stable
+
+      - name: Resolve Rust version
+        id: rust
+        run: echo "version=$(rustc --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Cargo dependencies and build artifacts
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cli-client-${{ matrix.platform }}-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            cli-client-${{ matrix.platform }}-rust-${{ steps.rust.outputs.version }}-
+
+      - name: Cache Windows Zig toolchain
+        if: ${{ startsWith(matrix.platform, 'windows-') }}
+        uses: actions/cache@v5
+        with:
+          path: ~/AppData/Local/socha-cli
+          key: cli-zig-${{ matrix.platform }}-${{ hashFiles('cli/src/lib.rs') }}
+          restore-keys: |
+            cli-zig-${{ matrix.platform }}-
+
+      - name: Restore Ubuntu ARM cross-linker packages
+        if: ${{ matrix.platform == 'ubuntu-arm' }}
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/apt-cache/archives/*.deb
+          key: cli-apt-cross-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            cli-apt-cross-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Configure Ubuntu ARM apt archive cache
+        if: ${{ matrix.platform == 'ubuntu-arm' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/apt-cache/archives/partial"
+          printf 'Dir::Cache::archives "%s";\n' "$RUNNER_TEMP/apt-cache/archives" \
+            | sudo tee /etc/apt/apt.conf.d/99cli-cache >/dev/null
+
+      - name: Build client with the CLI
+        shell: bash
+        env:
+          CLIENT_OUTPUT_DIR: ${{ runner.temp }}/cli-client
+        run: |
+          mkdir -p "$CLIENT_OUTPUT_DIR"
+          cargo run --locked --package socha-cli -- \
+            --input .github/fixtures/cli-client/Cargo.toml \
+            --output "$CLIENT_OUTPUT_DIR/cli-client-${{ matrix.platform }}" \
+            --strategy gnu-dynamic \
+            --auto-install-target
+
+      - name: Cache Ubuntu ARM cross-linker packages
+        if: ${{ matrix.platform == 'ubuntu-arm' }}
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/apt-cache/archives/*.deb
+          key: cli-apt-cross-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload compiled client
+        uses: actions/upload-artifact@v6
+        with:
+          name: cli-client-${{ matrix.platform }}
+          path: ${{ runner.temp }}/cli-client/cli-client-${{ matrix.platform }}.zip
+          if-no-files-found: error
+
+  build-musl:
+    name: Build client in Alpine (musl)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build client with the CLI inside Alpine
+        env:
+          CLIENT_OUTPUT_DIR: ${{ runner.temp }}/cli-client
+        run: |
+          mkdir -p "$CLIENT_OUTPUT_DIR"
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/workspace" \
+            --volume "$CLIENT_OUTPUT_DIR:/output" \
+            --workdir /workspace \
+            rust:alpine \
+            sh -eu -c '
+              rustc -vV | grep -Fx "host: x86_64-unknown-linux-musl"
+              cargo run --locked --package socha-cli -- \
+                --input .github/fixtures/cli-client/Cargo.toml \
+                --output /output/cli-client-linux-musl \
+                --auto-install-target
+            '
+
+      - name: Upload compiled client
+        uses: actions/upload-artifact@v6
+        with:
+          name: cli-client-linux-musl
+          path: ${{ runner.temp }}/cli-client/cli-client-linux-musl.zip
+          if-no-files-found: error
+
+  build-glibc-alternate-loader:
+    name: Build client with alternate glibc loader path
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: stable
+
+      - name: Install static glibc development files
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libc6-dev
+
+      - name: Build the CLI
+        run: cargo build --locked --package socha-cli
+
+      - name: Trigger and verify static-link fallback
+        env:
+          CLIENT_OUTPUT_DIR: ${{ runner.temp }}/cli-client
+        run: |
+          set -euo pipefail
+          mkdir -p "$CLIENT_OUTPUT_DIR"
+          RUSTFLAGS="-C link-arg=-Wl,--dynamic-linker=/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2" \
+            target/debug/socha-cli \
+              --input .github/fixtures/cli-client/Cargo.toml \
+              --output "$CLIENT_OUTPUT_DIR/cli-client-ubuntu-x86-alternate-loader" \
+              --strategy gnu-dynamic \
+              --auto-install-target \
+              2>&1 | tee "$CLIENT_OUTPUT_DIR/build.log"
+          grep -Fq "Client did not link correctly, trying static link." "$CLIENT_OUTPUT_DIR/build.log"
+
+      - name: Upload compiled client
+        uses: actions/upload-artifact@v6
+        with:
+          name: cli-client-ubuntu-x86-alternate-loader
+          path: ${{ runner.temp }}/cli-client/cli-client-ubuntu-x86-alternate-loader.zip
+          if-no-files-found: error
+
+  backend-assets:
+    name: Backend assets
+    runs-on: ubuntu-24.04
+    outputs:
+      backend_available: ${{ steps.backend.outputs.backend_available }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Restore latest backend assets cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/backend
+          key: cli-backend-assets-lookup-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            cli-backend-assets-v1-${{ runner.os }}-
+            backend-assets-v1-${{ runner.os }}-
+
+      - name: Download latest backend test assets
+        id: backend
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/download_backend_assets.sh
+
+      - name: Cache backend assets
+        if: ${{ steps.backend.outputs.cache_save == 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/backend
+          key: cli-backend-assets-v1-${{ runner.os }}-${{ steps.backend.outputs.release_id }}
+
+      - name: Upload backend assets
+        if: ${{ steps.backend.outputs.backend_available == 'true' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: cli-backend-assets
+          path: ${{ runner.temp }}/backend
+          if-no-files-found: error
+
+      - name: Warn when backend assets are unavailable
+        if: ${{ steps.backend.outputs.backend_available != 'true' }}
+        run: echo "::warning::CLI client integration tests were not run because backend assets were unavailable."
+
+  test:
+    name: Test clients against Java server
+    needs: [build, build-musl, build-glibc-alternate-loader, backend-assets]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download compiled clients
+        id: download-clients
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          pattern: cli-client-*
+          path: ${{ runner.temp }}/cli-clients
+          merge-multiple: true
+
+      - name: Download backend assets artifact
+        if: ${{ always() && needs.backend-assets.outputs.backend_available == 'true' }}
+        uses: actions/download-artifact@v7
+        with:
+          name: cli-backend-assets
+          path: ${{ runner.temp }}/backend
+
+      - name: Run each compiled client against the test server
+        if: ${{ always() && needs.backend-assets.outputs.backend_available == 'true' }}
+        env:
+          CLIENTS_DIR: ${{ runner.temp }}/cli-clients
+          DOWNLOAD_OUTCOME: ${{ steps.download-clients.outcome }}
+          SERVER_DIR: ${{ runner.temp }}/backend/server
+          RANDOM_PLAYER_JAR: ${{ runner.temp }}/backend/randomplayer.jar
+        run: bash .github/scripts/test_cli_clients.sh
+
+      - name: Warn when backend assets are unavailable
+        if: ${{ always() && needs.backend-assets.outputs.backend_available != 'true' }}
+        run: echo "::warning::CLI client integration tests were skipped because backend assets were unavailable."
+
+      - name: Upload CLI integration logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: cli-client-integration-logs
+          path: |
+            ${{ runner.temp }}/cli-client-integration-logs/
+            ${{ runner.temp }}/backend/server/**/log/**
+          if-no-files-found: warn

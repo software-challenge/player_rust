@@ -22,13 +22,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  ci:
-    name: CI
-    uses: ./.github/workflows/ci.yml
+  ci-shared:
+    name: CI-Shared (socha)
+    uses: ./.github/workflows/ci-shared.yml
+    with:
+      package: socha
+
+  ci-socha:
+    name: CI-Socha
+    uses: ./.github/workflows/ci-socha.yml
 
   validate:
     name: Validate release metadata
-    needs: ci
+    needs: [ci-shared, ci-socha]
     runs-on: ubuntu-slim
     outputs:
       release_version: ${{ steps.metadata.outputs.release_version }}

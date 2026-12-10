@@ -1,0 +1,188 @@
+name: CI-Socha
+
+on:
+  workflow_call:
+
+jobs:
+  test:
+    name: Test Socha features
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: stable
+
+      - name: Resolve Rust version
+        id: rust
+        run: echo "version=$(rustc --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache cargo
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-socha-tests-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Test debug features
+        run: cargo test --locked --package socha --features debug --verbose
+
+  msrv:
+    name: MSRV
+    env:
+      MSRV_VERSION: v0.16.0
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Read declared MSRV
+        id: msrv
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["rust-version"])')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Cache cargo-msrv
+        id: cache-cargo-msrv
+        uses: actions/cache@v5
+        with:
+          path: ~/.cargo/bin/cargo-msrv
+          key: ${{ runner.os }}-cargo-msrv-${{ env.MSRV_VERSION }}
+
+      - name: Cache Cargo dependencies and build artifacts
+        id: cache-msrv
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-msrv-rust-${{ steps.msrv.outputs.version }}-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install cargo-msrv
+        if: steps.cache-cargo-msrv.outputs.cache-hit != 'true'
+        run: cargo install cargo-msrv --version 0.16.0 --locked
+
+      - name: Verify declared MSRV
+        id: verify-msrv
+        continue-on-error: true
+        run: cargo msrv verify -- cargo test --locked --package socha --all-features
+
+      - name: Find actual MSRV after verification failure
+        if: ${{ steps.verify-msrv.outcome == 'failure' }}
+        run: cargo msrv find -- cargo test --locked --package socha --all-features
+
+      - name: Fail when declared MSRV is invalid
+        if: ${{ steps.verify-msrv.outcome == 'failure' }}
+        run: exit 1
+
+  readme:
+    name: README
+    runs-on: ubuntu-slim
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check if README example code is identical to examples/basic_player/main.rs
+        run: python3 .github/scripts/check_readme_example.py
+
+      - name: Check if README and CONTRIBUTING version and edition markers match Cargo.toml
+        run: python3 .github/scripts/check_version_and_edition.py
+
+  backend-assets:
+    name: Backend assets download
+    runs-on: ubuntu-24.04
+    outputs:
+      backend_available: ${{ steps.backend.outputs.backend_available }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Restore latest backend assets cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/backend
+          key: backend-assets-lookup-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            backend-assets-v1-${{ runner.os }}-
+
+      - name: Download latest backend test assets
+        id: backend
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/download_backend_assets.sh
+
+      - name: Cache backend assets
+        if: ${{ steps.backend.outputs.cache_save == 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/backend
+          key: backend-assets-v1-${{ runner.os }}-${{ steps.backend.outputs.release_id }}
+
+      - name: Upload backend assets
+        if: ${{ steps.backend.outputs.backend_available == 'true' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: backend-assets
+          path: ${{ runner.temp }}/backend
+          if-no-files-found: error
+
+      - name: Warning - backend assets unavailable for example integration tests
+        if: ${{ steps.backend.outputs.backend_available != 'true' }}
+        run: echo "::warning::Example integration tests were not run because the backend assets could not be downloaded or were incomplete."
+
+  example-integration:
+    name: Example integration test
+    needs: backend-assets
+    if: ${{ needs.backend-assets.outputs.backend_available == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: stable
+
+      - name: Resolve Rust version
+        id: rust
+        run: echo "version=$(rustc --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Cargo registry and build output
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-example-integration-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download backend test assets artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: backend-assets
+          path: ${{ runner.temp }}/backend
+
+      - name: Run all examples against the test server
+        env:
+          SERVER_DIR: ${{ runner.temp }}/backend/server
+          RANDOM_PLAYER_JAR: ${{ runner.temp }}/backend/randomplayer.jar
+        run: bash .github/scripts/test_examples.sh
+
+      - name: Upload example integration logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: example-integration-logs
+          path: |
+            ${{ runner.temp }}/example-integration-logs/
+            ${{ runner.temp }}/backend/server/**/log/**
+          if-no-files-found: warn

@@ -69,6 +69,10 @@ fn main() {
 5. Führt `cargo add socha` aus, um die Bibliothek zu eurem Projekt hinzuzufügen.
 6. Startet euren Spieler mit `cargo run` und verbindet ihn mit dem Spielserver (siehe den [Ein-neues-Spiel-erstellen](https://docs.software-challenge.de/grundlagen/server#ein-neues-spiel-erstellen) Guide mit einem "Manuell gestarteten Computerspieler")
 
+## CLI zum Bauen und Paketieren
+
+Das Repository enthält im Unterordner `cli` eine CLI (`socha-cli`), die euren Spieler cross-kompiliert und als Zip-Archiv abgabe fertig paketiert. Details zu unterstützten Systemen und Flags stehen in der [CLI-Dokumentation](cli/README.md).
+
 ## Start Argumente
 
 Die folgenden Befehle könnne beim starten des Spielers mit angehangen werden.\
