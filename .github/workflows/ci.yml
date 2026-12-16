@@ -128,6 +128,9 @@ jobs:
           fetch-depth: 0
 
       - name: Check version bump and changelog entry
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 .github/scripts/check_release_metadata.py pull-request --package library
 
   cli-release-metadata:
@@ -141,4 +144,7 @@ jobs:
           fetch-depth: 0
 
       - name: Check version bump and changelog entry
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 .github/scripts/check_release_metadata.py pull-request --package cli
