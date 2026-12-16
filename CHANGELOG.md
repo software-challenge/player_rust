@@ -1,6 +1,6 @@
 # Changelog
 
-## [27.2.5]
+## [27.2.6]
 
 # Changes
 - Added workspace for CLI and exlude the cli folder for releases of the library
