@@ -57,7 +57,7 @@ pub enum SochaError {
     BinaryNotFound(PathBuf),
 
     //The dynmaic link was unable to be verified due to a unknown / unsuported object or due to goblin failing to parse
-    #[error["Unable to verify dynamic link: {0}"]]
+    #[error("Unable to verify dynamic link: {0}")]
     DynLinkVerificationFaild(String)
 }
 
