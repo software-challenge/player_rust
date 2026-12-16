@@ -220,7 +220,7 @@ Bei Pull Requests auf `main` prüft die CI die Version und den Changelog-Eintrag
 
 Änderungen nur im `[workspace]`-Abschnitt der root `Cargo.toml`, in `Cargo.lock`, in Dokumentation, Changelogs oder Workflows lösen keine Release-Metadatenprüfung aus. Änderungen an `Cargo.toml` oder `Cargo.lock` führen weiterhin CI für beide Crates aus; die Lockfile-Änderung allein erzwingt aber keinen Release.
 
-Bibliothek und CLI werden unabhängig versioniert und veröffentlicht. Der manuelle Release-Workflow verlangt die Auswahl der zu veröffentlichenden Crate; Bibliotheks-Releases verwenden `v<version>`-Tags, CLI-Releases `cli-v<version>`-Tags.
+Bibliothek und CLI werden unabhängig versioniert und veröffentlicht. Der manuelle Release-Workflow verlangt die Auswahl der zu veröffentlichenden Crate; Bibliotheks-Releases verwenden `v<version>`-Tags, CLI-Releases `cli-v<version>`-Tags. Dry Runs können von jedem Branch gestartet werden und prüfen das Paket, veröffentlichen aber nichts; tatsächliche Releases müssen von `main` gestartet werden.
 
 #### Example Integration Test
 

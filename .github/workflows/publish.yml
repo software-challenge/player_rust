@@ -36,13 +36,13 @@ jobs:
   publish:
     name: Publish
     runs-on: ubuntu-24.04
-    environment: Release
+    environment: ${{ inputs.dry_run && 'Release Dry Run' || 'Release' }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ inputs.dry_run && github.ref || 'refs/heads/main' }}
           fetch-depth: 0
 
       - name: Generate release notes
@@ -96,7 +96,6 @@ jobs:
         run: cargo check --workspace --locked
 
       - name: Verify package
-        if: ${{ !inputs.dry_run }}
         env:
           RELEASE_TARGET: ${{ inputs.release_target }}
           IGNORE_YANKED_DEPENDENCY_WARNING: ${{ inputs.ignore_yanked_dependency_warning }}
