@@ -176,7 +176,7 @@ Die CI ist in mehrere Workflows aufgeteilt. Der Einstiegspunkt ist `ci.yml`, der
 
 | **Geänderte Dateien** | **Betroffene Crate** |
 | :--- | :--- |
-| `.github/` | `socha` + `socha-cli` |
+| `.github/`, `Cargo.toml` oder `Cargo.lock` | `socha` + `socha-cli` |
 | nur Dateien unter `cli/` | `socha-cli` |
 | alle anderen Dateien | `socha` |
 
@@ -211,7 +211,14 @@ Zusätzliche Checks, die nur für die CLI relevant sind. Die Build-Jobs bauen de
 
 #### Release-Metadaten
 
-Bei Pull Requests auf `main`, die Quellcode oder Manifest einer Crate ändern, prüft die CI zusätzlich die Versionsnummer und den Eintrag im jeweiligen Changelog. Für die Bibliothek sind das `Cargo.toml` und `CHANGELOG.md`; für die CLI sind es `cli/Cargo.toml` und `cli/CHANGELOG.md`. Änderungen an Changelogs, Dokumentation oder Workflows allein lösen diese Prüfungen nicht aus.
+Bei Pull Requests auf `main` prüft die CI die Version und den Changelog-Eintrag der Crate, deren Quellcode oder Paketmanifest geändert wurde:
+
+| **Änderungen** | **Version und Changelog aktualisieren** |
+| :--- | :--- |
+| `src/`, `examples/`, `benches/` oder paketbezogene Abschnitte in `Cargo.toml` | Bibliothek: `Cargo.toml` und `CHANGELOG.md` |
+| Dateien unter `cli/` (außer alleinige Änderungen an `cli/README.md` oder `cli/CHANGELOG.md`) | CLI: `cli/Cargo.toml` und `cli/CHANGELOG.md` |
+
+Änderungen nur im `[workspace]`-Abschnitt der root `Cargo.toml`, in `Cargo.lock`, in Dokumentation, Changelogs oder Workflows lösen keine Release-Metadatenprüfung aus. Änderungen an `Cargo.toml` oder `Cargo.lock` führen weiterhin CI für beide Crates aus; die Lockfile-Änderung allein erzwingt aber keinen Release.
 
 Bibliothek und CLI werden unabhängig versioniert und veröffentlicht. Der manuelle Release-Workflow verlangt die Auswahl der zu veröffentlichenden Crate; Bibliotheks-Releases verwenden `v<version>`-Tags, CLI-Releases `cli-v<version>`-Tags.
 

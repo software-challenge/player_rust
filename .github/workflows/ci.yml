@@ -34,7 +34,7 @@ jobs:
             changed_files="$(git diff --name-only "$BEFORE_SHA" "$CURRENT_SHA")"
           fi
 
-          if grep -q '^\.github/' <<< "$changed_files"; then
+          if grep -Eq '^\.github/|^(Cargo\.toml|Cargo\.lock)$' <<< "$changed_files"; then
             packages='["socha","socha-cli"]'
           elif grep -q '^cli/' <<< "$changed_files"; then
             packages='["socha-cli"]'
@@ -43,13 +43,50 @@ jobs:
           fi
 
           release_packages=()
-          if grep -qx 'Cargo.lock' <<< "$changed_files"; then
-            release_packages+=('"library"' '"cli"')
-          else
-            if grep '^cli/' <<< "$changed_files" | grep -Ev '^cli/(CHANGELOG|README)\.md$' | grep -q .; then
-              release_packages+=('"cli"')
+          if grep '^cli/' <<< "$changed_files" | grep -Ev '^cli/(CHANGELOG|README)\.md$' | grep -q .; then
+            release_packages+=('"cli"')
+          fi
+          if grep -E '^(src/|examples/|benches/)' <<< "$changed_files" | grep -q .; then
+            release_packages+=('"library"')
+          elif grep -qx 'Cargo.toml' <<< "$changed_files"; then
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              manifest_base_sha="$PR_BASE_SHA"
+              manifest_head_sha="$PR_HEAD_SHA"
+            else
+              manifest_base_sha="$BEFORE_SHA"
+              manifest_head_sha="$CURRENT_SHA"
             fi
-            if grep -E '^(Cargo\.toml|src/|examples/|benches/)' <<< "$changed_files" | grep -q .; then
+
+            library_manifest_changed="$(
+              MANIFEST_BASE_SHA="$manifest_base_sha" \
+              MANIFEST_HEAD_SHA="$manifest_head_sha" \
+              python3 - <<'PY'
+          import os
+          import subprocess
+          import tomllib
+
+          base_sha = os.environ["MANIFEST_BASE_SHA"]
+          head_sha = os.environ["MANIFEST_HEAD_SHA"]
+          if not base_sha or set(base_sha) == {"0"}:
+              print("true")
+              raise SystemExit(0)
+
+          def load_manifest(revision):
+              content = subprocess.run(
+                  ["git", "show", f"{revision}:Cargo.toml"],
+                  check=True,
+                  capture_output=True,
+              ).stdout
+              return tomllib.loads(content.decode("utf-8"))
+
+          base_manifest = load_manifest(base_sha)
+          head_manifest = load_manifest(head_sha)
+          base_manifest.pop("workspace", None)
+          head_manifest.pop("workspace", None)
+          print(str(base_manifest != head_manifest).lower())
+          PY
+            )"
+            if [[ "$library_manifest_changed" == "true" ]]; then
               release_packages+=('"library"')
             fi
           fi
