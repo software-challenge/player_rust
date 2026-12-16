@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-slim
     outputs:
       packages: ${{ steps.select.outputs.packages }}
+      release_packages: ${{ steps.select.outputs.release_packages }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -41,7 +42,21 @@ jobs:
             packages='["socha"]'
           fi
 
+          release_packages=()
+          if grep -qx 'Cargo.lock' <<< "$changed_files"; then
+            release_packages+=('"library"' '"cli"')
+          else
+            if grep '^cli/' <<< "$changed_files" | grep -Ev '^cli/(CHANGELOG|README)\.md$' | grep -q .; then
+              release_packages+=('"cli"')
+            fi
+            if grep -E '^(Cargo\.toml|src/|examples/|benches/)' <<< "$changed_files" | grep -q .; then
+              release_packages+=('"library"')
+            fi
+          fi
+          printf -v release_packages_json '[%s]' "$(IFS=,; echo "${release_packages[*]}")"
+
           printf 'packages=%s\n' "$packages" >> "$GITHUB_OUTPUT"
+          printf 'release_packages=%s\n' "$release_packages_json" >> "$GITHUB_OUTPUT"
 
   ci-shared:
     name: CI-Shared (${{ matrix.package }})
@@ -65,10 +80,10 @@ jobs:
     if: ${{ contains(needs.select-packages.outputs.packages, '"socha"') }}
     uses: ./.github/workflows/ci-socha.yml
 
-  release-metadata:
-    name: Release metadata
+  library-release-metadata:
+    name: Library release metadata
     needs: select-packages
-    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && contains(needs.select-packages.outputs.packages, '"socha"') }}
+    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && contains(needs.select-packages.outputs.release_packages, '"library"') }}
     runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@v5
@@ -76,4 +91,17 @@ jobs:
           fetch-depth: 0
 
       - name: Check version bump and changelog entry
-        run: python3 .github/scripts/check_release_metadata.py pull-request
+        run: python3 .github/scripts/check_release_metadata.py pull-request --package library
+
+  cli-release-metadata:
+    name: CLI release metadata
+    needs: select-packages
+    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && contains(needs.select-packages.outputs.release_packages, '"cli"') }}
+    runs-on: ubuntu-slim
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Check version bump and changelog entry
+        run: python3 .github/scripts/check_release_metadata.py pull-request --package cli

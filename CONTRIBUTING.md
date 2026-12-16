@@ -211,7 +211,9 @@ Zusätzliche Checks, die nur für die CLI relevant sind. Die Build-Jobs bauen de
 
 #### Release-Metadaten
 
-Bei Pull Requests auf `main`, die die Bibliothek betreffen, prüft die CI zusätzlich, ob das Changelog und die Version in `Cargo.toml` angepasst wurden.
+Bei Pull Requests auf `main`, die Quellcode oder Manifest einer Crate ändern, prüft die CI zusätzlich die Versionsnummer und den Eintrag im jeweiligen Changelog. Für die Bibliothek sind das `Cargo.toml` und `CHANGELOG.md`; für die CLI sind es `cli/Cargo.toml` und `cli/CHANGELOG.md`. Änderungen an Changelogs, Dokumentation oder Workflows allein lösen diese Prüfungen nicht aus.
+
+Bibliothek und CLI werden unabhängig versioniert und veröffentlicht. Der manuelle Release-Workflow verlangt die Auswahl der zu veröffentlichenden Crate; Bibliotheks-Releases verwenden `v<version>`-Tags, CLI-Releases `cli-v<version>`-Tags.
 
 #### Example Integration Test
 

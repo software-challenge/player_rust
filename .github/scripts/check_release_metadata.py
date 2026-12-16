@@ -8,12 +8,26 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-CARGO_PATH = ROOT / "Cargo.toml"
-CHANGELOG_PATH = ROOT / "CHANGELOG.md"
+PACKAGES = {
+    "library": {
+        "cargo_path": ROOT / "Cargo.toml",
+        "crate_name": "socha",
+        "tag_prefix": "v",
+        "changelog_path": ROOT / "CHANGELOG.md",
+    },
+    "cli": {
+        "cargo_path": ROOT / "cli" / "Cargo.toml",
+        "crate_name": "socha-cli",
+        "tag_prefix": "cli-v",
+        "changelog_path": ROOT / "cli" / "CHANGELOG.md",
+    },
+}
+# The CLI was already published before package-specific GitHub release tags existed.
+INITIAL_RELEASES = {"cli": "1.0.0"}
 
 
-def parse_package_version() -> str:
-    text = CARGO_PATH.read_text(encoding="utf-8")
+def parse_package_version(package: str) -> str:
+    text = PACKAGES[package]["cargo_path"].read_text(encoding="utf-8")
     match = re.search(r"(?ms)^\[package\]\s*\n(.*?)^(?=\[|\Z)", text)
     if match is None:
         raise SystemExit("Could not find the [package] block in Cargo.toml.")
@@ -24,17 +38,19 @@ def parse_package_version() -> str:
     return version_match.group(1)
 
 
-def latest_full_release() -> str | None:
+def latest_full_release(package: str) -> str | None:
+    tag_prefix = PACKAGES[package]["tag_prefix"]
     tag_output = subprocess.run(
-        ["git", "tag", "--list", "v*", "--sort=-version:refname"],
+        ["git", "tag", "--list", f"{tag_prefix}*", "--sort=-version:refname"],
         check=True,
         capture_output=True,
         text=True,
     ).stdout
     for tag in tag_output.splitlines():
-        if re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
-            return tag[1:]
-    return None
+        match = re.fullmatch(rf"{re.escape(tag_prefix)}([0-9]+\.[0-9]+\.[0-9]+)", tag)
+        if match:
+            return match.group(1)
+    return INITIAL_RELEASES.get(package)
 
 
 def parse_semver(version: str) -> tuple[int, int, int]:
@@ -43,30 +59,36 @@ def parse_semver(version: str) -> tuple[int, int, int]:
     return tuple(map(int, version.split(".")))
 
 
-def get_changelog_notes(version: str) -> str:
-    changelog = CHANGELOG_PATH.read_text(encoding="utf-8")
+def get_changelog_notes(package: str, version: str) -> str:
+    changelog_path = PACKAGES[package]["changelog_path"]
+    changelog = changelog_path.read_text(encoding="utf-8")
     sections = list(re.finditer(r"(?m)^## \[([^\]]+)\]\s*$", changelog))
     matches = [section for section in sections if section.group(1) == version]
     if len(matches) != 1:
-        raise SystemExit(f"Expected exactly one CHANGELOG.md section for version {version}; found {len(matches)}.")
+        raise SystemExit(
+            f"Expected exactly one {changelog_path.relative_to(ROOT)} section for version {version}; "
+            f"found {len(matches)}."
+        )
 
     section = matches[0]
     next_section = next((item for item in sections if item.start() > section.start()), None)
     notes = changelog[section.end():next_section.start() if next_section else None].strip()
     entries = [line for line in notes.splitlines() if line.strip() and not line.lstrip().startswith("#")]
     if not entries:
-        raise SystemExit(f"CHANGELOG.md section for version {version} has no release notes.")
+        raise SystemExit(f"{changelog_path.relative_to(ROOT)} section for version {version} has no release notes.")
     return notes
 
 
-def write_release_notes(section_version: str, crate_version: str) -> None:
-    notes = get_changelog_notes(section_version)
-    release_notes = f"[Crate](https://crates.io/crates/socha/{crate_version})\n\n{notes}\n"
+def write_release_notes(package: str, section_version: str, crate_version: str) -> None:
+    crate_name = PACKAGES[package]["crate_name"]
+    notes = get_changelog_notes(package, section_version)
+    release_notes = f"[Crate](https://crates.io/crates/{crate_name}/{crate_version})\n\n{notes}\n"
     (ROOT / "release-notes.md").write_text(release_notes, encoding="utf-8")
 
 
-def check_crate_unused(version: str, kind: str) -> None:
-    crate_url = f"https://crates.io/api/v1/crates/socha/{version}"
+def check_crate_unused(package: str, version: str, kind: str) -> None:
+    crate_name = PACKAGES[package]["crate_name"]
+    crate_url = f"https://crates.io/api/v1/crates/{crate_name}/{version}"
     request = urllib.request.Request(crate_url, headers={"User-Agent": f"player_rust-{kind}"})
     try:
         urllib.request.urlopen(request, timeout=20)
@@ -76,7 +98,7 @@ def check_crate_unused(version: str, kind: str) -> None:
     except Exception as error:
         raise SystemExit(f"Could not check crates.io: {error}")
     else:
-        raise SystemExit(f"socha {version} is already published on crates.io.")
+        raise SystemExit(f"{crate_name} {version} is already published on crates.io.")
 
 
 def check_github_tag_unused(tag: str) -> None:
@@ -102,12 +124,15 @@ def check_github_tag_unused(tag: str) -> None:
         raise SystemExit(f"GitHub tag {tag} already exists.")
 
 
-def require_bumped(version: str, latest: str | None) -> None:
+def require_bumped(package: str, version: str, latest: str | None) -> None:
     if latest is not None and parse_semver(version) <= parse_semver(latest):
-        raise SystemExit(f"Cargo.toml version {version} is not newer than the newest full release {latest}.")
+        manifest = PACKAGES[package]["cargo_path"].relative_to(ROOT)
+        raise SystemExit(f"{manifest} version {version} is not newer than the newest full release {latest}.")
 
 
-def require_changelog_changed() -> None:
+def require_changelog_changed(package: str) -> None:
+    changelog_path = PACKAGES[package]["changelog_path"]
+    changelog_name = changelog_path.relative_to(ROOT).as_posix()
     base_name = os.environ.get("GITHUB_BASE_REF", "main")
     candidates = (
         f"refs/remotes/origin/{base_name}",
@@ -131,27 +156,31 @@ def require_changelog_changed() -> None:
         raise SystemExit(f"Could not find the pull request base branch {base_name!r}.")
 
     result = subprocess.run(
-        ["git", "diff", "--quiet", base, "HEAD", "--", "CHANGELOG.md"],
+        ["git", "diff", "--quiet", base, "HEAD", "--", changelog_name],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         text=True,
     )
     if result.returncode == 0:
-        raise SystemExit(f"CHANGELOG.md has no changes compared to {base_name}.")
+        raise SystemExit(f"{changelog_name} has no changes compared to {base_name}.")
     if result.returncode != 1:
-        raise SystemExit(result.stderr.strip() or "Could not compare CHANGELOG.md with the pull request base branch.")
+        raise SystemExit(
+            result.stderr.strip() or f"Could not compare {changelog_name} with the pull request base branch."
+        )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=("pull-request", "release", "nightly"))
+    parser.add_argument("--package", choices=tuple(PACKAGES), default="library")
     parser.add_argument("--nightly-date")
     parser.add_argument("--check-unused", action="store_true")
     args = parser.parse_args()
 
     subprocess.run(["git", "fetch", "--tags", "--force"], check=True)
-    version = parse_package_version()
-    latest = latest_full_release()
+    package = args.package
+    version = parse_package_version(package)
+    latest = latest_full_release(package)
 
     if args.mode == "nightly":
         if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
@@ -165,25 +194,35 @@ def main() -> int:
         if not args.nightly_date or not re.fullmatch(r"[0-9]{8}", args.nightly_date):
             raise SystemExit("A valid --nightly-date is required in nightly mode.")
         nightly_version = f"{version}-nightly.{args.nightly_date}"
-        write_release_notes(version, nightly_version)
+        write_release_notes(package, version, nightly_version)
         print(nightly_version)
         if args.check_unused:
-            check_crate_unused(nightly_version, "nightly")
-            check_github_tag_unused(f"nightly-{args.nightly_date}")
+            check_crate_unused(package, nightly_version, "nightly")
+            nightly_tag = (
+                f"nightly-{args.nightly_date}"
+                if package == "library"
+                else f"{PACKAGES[package]['tag_prefix']}nightly-{args.nightly_date}"
+            )
+            check_github_tag_unused(nightly_tag)
         return 0
 
     parse_semver(version)
-    require_bumped(version, latest)
+    require_bumped(package, version, latest)
 
     if args.mode == "release":
-        write_release_notes(version, version)
+        write_release_notes(package, version, version)
         print(version)
         if args.check_unused:
-            check_crate_unused(version, "release")
-            check_github_tag_unused(f"v{version}")
+            check_crate_unused(package, version, "release")
+            check_github_tag_unused(f"{PACKAGES[package]['tag_prefix']}{version}")
     else:
-        require_changelog_changed()
-        print(f"Version and changelog checks passed for {version}; previous full release was {latest or 'none'}.")
+        require_changelog_changed(package)
+        changelog = PACKAGES[package]["changelog_path"].relative_to(ROOT)
+        manifest = PACKAGES[package]["cargo_path"].relative_to(ROOT)
+        print(
+            f"Version in {manifest} and {changelog} checks passed for {version}; "
+            f"previous full release was {latest or 'none'}."
+        )
     return 0
 
 
