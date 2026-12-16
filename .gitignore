@@ -5,3 +5,5 @@ incoming_xml_log.txt
 connection_log.xml
 
 **/__pycache__/**
+
+.github/fixtures/**/Cargo.lock
