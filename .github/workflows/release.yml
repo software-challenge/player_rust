@@ -89,6 +89,7 @@ jobs:
   publish:
     name: Publish release
     needs: validate
+    if: ${{ always() && needs.validate.result == 'success' }}
     uses: ./.github/workflows/publish.yml
     permissions:
       contents: write
