@@ -3,6 +3,9 @@ name: Publish package and GitHub release
 on:
   workflow_call:
     inputs:
+      release_target:
+        required: true
+        type: string
       package_version:
         required: true
         type: string
@@ -33,25 +36,27 @@ jobs:
   publish:
     name: Publish
     runs-on: ubuntu-24.04
-    environment: Release
+    environment: ${{ inputs.dry_run && 'Release Dry Run' || 'Release' }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ inputs.dry_run && github.ref || 'refs/heads/main' }}
           fetch-depth: 0
 
       - name: Generate release notes
         env:
+          RELEASE_TARGET: ${{ inputs.release_target }}
           PACKAGE_VERSION: ${{ inputs.package_version }}
         run: |
           set -euo pipefail
           changelog_version="${PACKAGE_VERSION%%-nightly.*}"
-          python3 .github/scripts/create_release_notes.py "$changelog_version" "$PACKAGE_VERSION"
+          python3 .github/scripts/create_release_notes.py "$RELEASE_TARGET" "$changelog_version" "$PACKAGE_VERSION"
 
       - name: Set package version
         env:
+          RELEASE_TARGET: ${{ inputs.release_target }}
           PACKAGE_VERSION: ${{ inputs.package_version }}
         run: |
           python3 - <<'PY'
@@ -59,7 +64,11 @@ jobs:
           import re
           from pathlib import Path
 
-          path = Path('Cargo.toml')
+          paths = {'library': Path('Cargo.toml'), 'cli': Path('cli/Cargo.toml')}
+          target = os.environ['RELEASE_TARGET']
+          if target not in paths:
+              raise SystemExit(f'Unknown release target: {target}')
+          path = paths[target]
           manifest = path.read_text(encoding='utf-8')
           match = re.search(r'(?ms)^\[package\]\s*\n(.*?)^(?=\[|\Z)', manifest)
           if match is None:
@@ -87,12 +96,20 @@ jobs:
         run: cargo check --workspace --locked
 
       - name: Verify package
-        if: ${{ !inputs.dry_run }}
         env:
+          RELEASE_TARGET: ${{ inputs.release_target }}
           IGNORE_YANKED_DEPENDENCY_WARNING: ${{ inputs.ignore_yanked_dependency_warning }}
         run: |
           set -euo pipefail
-          if output="$(cargo publish --dry-run --locked --allow-dirty 2>&1)"; then
+          if [ "$RELEASE_TARGET" = "library" ]; then
+            cargo_package=socha
+          elif [ "$RELEASE_TARGET" = "cli" ]; then
+            cargo_package=socha-cli
+          else
+            echo "::error::Unknown release target: $RELEASE_TARGET"
+            exit 1
+          fi
+          if output="$(cargo publish --package "$cargo_package" --dry-run --locked --allow-dirty 2>&1)"; then
             printf '%s\n' "$output"
           else
             status=$?
@@ -129,6 +146,16 @@ jobs:
       - name: Publish crate
         if: ${{ !inputs.dry_run }}
         env:
+          RELEASE_TARGET: ${{ inputs.release_target }}
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
-        run: cargo publish --locked --allow-dirty
+        run: |
+          case "$RELEASE_TARGET" in
+            library) cargo_package=socha ;;
+            cli) cargo_package=socha-cli ;;
+            *)
+              echo "::error::Unknown release target: $RELEASE_TARGET"
+              exit 1
+              ;;
+          esac
+          cargo publish --package "$cargo_package" --locked --allow-dirty
 

@@ -3,6 +3,14 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
+      release_target:
+        description: "Choose which package to release"
+        required: true
+        default: library
+        type: choice
+        options:
+          - library
+          - cli
       dry_run:
         description: "Validate the release without publishing"
         required: true
@@ -22,13 +30,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  ci:
-    name: CI
-    uses: ./.github/workflows/ci.yml
+  library-shared:
+    name: CI-Shared (socha)
+    if: ${{ inputs.release_target == 'library' }}
+    uses: ./.github/workflows/ci-shared.yml
+    with:
+      package: socha
+
+  library-extra:
+    name: CI-Socha
+    if: ${{ inputs.release_target == 'library' }}
+    uses: ./.github/workflows/ci-socha.yml
+
+  cli-shared:
+    name: CI-Shared (socha-cli)
+    if: ${{ inputs.release_target == 'cli' }}
+    uses: ./.github/workflows/ci-shared.yml
+    with:
+      package: socha-cli
+
+  cli-extra:
+    name: CI-CLI
+    if: ${{ inputs.release_target == 'cli' }}
+    uses: ./.github/workflows/ci-cli.yml
 
   validate:
     name: Validate release metadata
-    needs: ci
+    needs: [library-shared, library-extra, cli-shared, cli-extra]
+    if: ${{ always() && ((inputs.release_target == 'library' && needs.library-shared.result == 'success' && needs.library-extra.result == 'success') || (inputs.release_target == 'cli' && needs.cli-shared.result == 'success' && needs.cli-extra.result == 'success')) }}
     runs-on: ubuntu-slim
     outputs:
       release_version: ${{ steps.metadata.outputs.release_version }}
@@ -36,6 +65,7 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Require the main branch
+        if: ${{ !inputs.dry_run }}
         run: |
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "::error::Releases must be started from the main branch."
@@ -44,14 +74,16 @@ jobs:
 
       - uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ inputs.dry_run && github.ref || 'refs/heads/main' }}
           fetch-depth: 0
 
       - name: Check release metadata and unused targets
         id: metadata
+        env:
+          RELEASE_TARGET: ${{ inputs.release_target }}
         run: |
           set -euo pipefail
-          release_version=$(python3 .github/scripts/check_release_metadata.py release --check-unused)
+          release_version=$(python3 .github/scripts/check_release_metadata.py release --package "$RELEASE_TARGET" --check-unused)
           echo "release_version=$release_version" >> "$GITHUB_OUTPUT"
 
   publish:
@@ -62,9 +94,10 @@ jobs:
       contents: write
       id-token: write
     with:
+      release_target: ${{ inputs.release_target }}
       package_version: ${{ needs.validate.outputs.release_version }}
-      release_name: v${{ needs.validate.outputs.release_version }}
-      release_title: v${{ needs.validate.outputs.release_version }}
+      release_name: ${{ inputs.release_target == 'cli' && format('cli-v{0}', needs.validate.outputs.release_version) || format('v{0}', needs.validate.outputs.release_version) }}
+      release_title: ${{ inputs.release_target == 'cli' && format('socha-cli v{0}', needs.validate.outputs.release_version) || format('socha v{0}', needs.validate.outputs.release_version) }}
       prerelease: false
       dry_run: ${{ inputs.dry_run }}
       ignore_yanked_dependency_warning: ${{ inputs.ignore_yanked_dependency_warning }}
