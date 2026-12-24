@@ -3,7 +3,7 @@ use crate::{
         handler::ConnectionHandler,
         parser::{message::Message, parse_error::ServerError},
     },
-    error::ClientError,
+    error::{ClientError, ErrorKind},
     games::active::{
         gamestate::GameState,
         r#move::Move,
@@ -61,12 +61,12 @@ pub fn start_client_from_commandline_args<C: Client>(mut client: C) -> Result<()
             },
             Message::MementoLastMove(turn, last_move) => {
                 unconfirmed_move = None;
-                if let Some(game_state) = &mut local_game_state {
-                    game_state.apply_move_unchecked(&last_move, turn);
-                    client.on_game_state_updated(game_state.clone());
-                } else {
-                    eprintln!("Received LastMove message without existing game state!");
-                }
+                let game_state = local_game_state.as_mut().ok_or_else(|| {
+                    ClientError::new(ErrorKind::Protocol, "received a last move before the initial game state")
+                        .with_context(format!("turn: {}, last move: {:?}", turn, last_move))
+                })?;
+                game_state.apply_move_unchecked(&last_move, turn);
+                client.on_game_state_updated(game_state.clone());
             },
             Message::MoveRequest => {
                 let m = client.on_move_request();
