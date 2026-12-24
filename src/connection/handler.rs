@@ -466,4 +466,16 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::Parse);
         assert!(error.context().is_some_and(|context| context.contains(r#"<data class="result">"#)));
     }
+
+    #[test]
+    fn invalid_color_in_memento_is_a_parse_error_with_xml() {
+        let xml = r#"<room roomId="abc"><data class="memento"><state turn="2"><lastMove class="sc.plugin2027.SkipMove"><color>PINK</color></lastMove></state></data></room>"#;
+
+        let error = super::ConnectionHandler::<super::Joined, Parser>::parse_message(xml.as_bytes())
+            .expect_err("invalid color should be rejected");
+
+        assert_eq!(error.kind(), ErrorKind::Parse);
+        assert!(error.to_string().contains("invalid color: PINK"));
+        assert_eq!(error.context(), Some(xml));
+    }
 }

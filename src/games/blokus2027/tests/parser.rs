@@ -352,3 +352,22 @@ fn parse_memento_rejects_set_move_with_invalid_rotation() {
 
     assert!(Blokus2027::parse_memento(xml).is_err());
 }
+
+#[test]
+fn parse_memento_rejects_invalid_values() {
+    let cases = [
+        (r#"<state startTeam="THREE" startPiece="MONO" turn="0" round="1"></state>"#, "invalid start team: THREE"),
+        (r#"<state startPiece="MONO" turn="0" round="1"></state>"#, "No start team"),
+        (r#"<state startTeam="ONE" startPiece="HEXO" turn="0" round="1"></state>"#, "invalid starting piece: HEXO"),
+        (r#"<state turn="2"><lastMove class="sc.plugin2027.SkipMove"><color>PINK</color></lastMove></state>"#, "invalid color: PINK"),
+        (r#"<state turn="2"><lastMove class="sc.plugin2027.SetMove"><piece color="PINK" kind="MONO" rotation="NONE" isFlipped="false"><position x="0" y="0"/></piece></lastMove></state>"#, "invalid color: PINK"),
+        (r#"<state turn="2"><lastMove class="sc.plugin2027.SetMove"><piece color="BLUE" kind="HEXO" rotation="NONE" isFlipped="false"><position x="0" y="0"/></piece></lastMove></state>"#, "invalid piece kind: HEXO"),
+    ];
+
+    for (xml, expected) in cases {
+        let error = Blokus2027::parse_memento(xml)
+            .expect_err("invalid values should be rejected");
+
+        assert!(error.to_string().contains(expected), "expected \"{}\" in \"{}\"", expected, error);
+    }
+}
