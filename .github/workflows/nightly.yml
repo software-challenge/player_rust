@@ -26,7 +26,7 @@ jobs:
   prepare:
     name: Detect and validate nightly
     needs: ci
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     outputs:
       publish: ${{ steps.detect.outputs.publish }}
       date: ${{ steps.detect.outputs.date }}

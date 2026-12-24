@@ -9,6 +9,17 @@
    - `ServerError` contains the message of the server, the rejected move and the turn and round
    - Prints the report to stderr by default
 - Examples return the error from `main` instead of calling `unwrap`
+- Github Actions
+   - Publishing
+      - Lockfile isnt changed when publishing anymore
+      - Stop publishing job if yanked dependency appears in lock file
+      - Added option to ignore yanked dependencies in lock file
+   - Deactivate auto open pr draft    
+   - CI
+      - Greatly improved MSRV job speed by caching the MSRV binary
+      - Improve cache names for better caching
+      - Cache backend assets and use in case of download failure of new assets
+      - Update artifact upload and download to not use deprecated Node.js 20 anymore
 
 # Breaking API changes
 - `start_client_from_commandline_args` now returns `Result<(), ClientError>` instead of `Result<(), Box<dyn std::error::Error>>`
@@ -16,6 +27,30 @@
 
 # Fixes
 - [#24](https://github.com/software-challenge/player_rust/issues/24) Error handling
+
+## [27.2.3]
+
+# Changes
+- Fixed round number calculation in edge case
+
+# Fixes
+- [#71](https://github.com/software-challenge/player_rust/issues/71)
+
+## [27.2.2]
+
+# Changes
+- Skip moves are now handled correctly
+- `gamerulelogic::get_possible_moves()` now includes the skip move to match its description
+- Added example that skips moves
+- Test
+   - Test if skip moves are handled correctly
+- CI / Example Integration Test
+   - Uploads all logs into a artifact for easier debugging
+   - Caches cargo to hopefully run faster
+
+# Fixes
+- [#68](https://github.com/software-challenge/player_rust/issues/68)
+- Include skip move in `gamerulelogic::get_possible_moves()` to match its description
 
 ## [27.2.1]
 

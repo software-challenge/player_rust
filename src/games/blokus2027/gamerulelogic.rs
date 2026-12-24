@@ -11,7 +11,8 @@ use crate::games::blokus2027::{ board::Board, color::Color, constants::*, coordi
                     }, rotation::Rotation
                 };
 
-/// Returns all legal moves for the active player in the given position.
+/// Returns all legal moves for the active color in the given position.
+/// Includes the Skip Move. The Skip Move will be at the end of the vector.
 ///
 /// This helper delegates to the first-round or regular-placement generator
 /// depending on the current round and never includes a pass/skip move.
@@ -19,10 +20,12 @@ pub fn get_possible_moves(gamestate: &GameState) -> Vec<Move> {
     if gamestate.get_round() == 1 {
         return get_possible_start_moves(gamestate);
     }
-    get_possible_set_moves(gamestate)
+    let mut possible_moves = get_possible_set_moves(gamestate);
+    possible_moves.push(Move::Skip(gamestate.get_current_turn_color()));
+    possible_moves
 }
 
-/// Returns all legal opening placements for the active player in round one.
+/// Returns all legal opening placements for the active color in round one.
 ///
 /// The starting piece must be placed along the outer border in one of the valid
 /// transformed orientations.
@@ -71,7 +74,7 @@ pub fn get_possible_start_moves(gamestate: &GameState) -> Vec<Move> {
     moves
 }
 
-/// Returns all legal regular placements for the active player after round one.
+/// Returns all legal regular placements for the active color after round one.
 ///
 /// This function combines the valid corner fields with each remaining piece type.
 pub fn get_possible_set_moves(gamestate: &GameState) -> Vec<Move> {

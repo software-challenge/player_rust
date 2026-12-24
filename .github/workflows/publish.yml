@@ -20,6 +20,10 @@ on:
         required: false
         type: boolean
         default: false
+      ignore_yanked_dependency_warning:
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -79,12 +83,30 @@ jobs:
         with:
           toolchain: stable
 
-      - name: Update lockfile
-        run: cargo check --workspace
+      - name: Check workspace with locked dependencies
+        run: cargo check --workspace --locked
 
       - name: Verify package
         if: ${{ !inputs.dry_run }}
-        run: cargo publish --dry-run --locked --allow-dirty
+        env:
+          IGNORE_YANKED_DEPENDENCY_WARNING: ${{ inputs.ignore_yanked_dependency_warning }}
+        run: |
+          set -euo pipefail
+          if output="$(cargo publish --dry-run --locked --allow-dirty 2>&1)"; then
+            printf '%s\n' "$output"
+          else
+            status=$?
+            printf '%s\n' "$output"
+            exit "$status"
+          fi
+
+          if grep -Fq 'is yanked in registry' <<< "$output"; then
+            if [ "$IGNORE_YANKED_DEPENDENCY_WARNING" != "true" ]; then
+              echo "::error::Publishing blocked because Cargo reported a yanked dependency. Set ignore_yanked_dependency_warning to true to override."
+              exit 1
+            fi
+            echo "::warning::Ignoring Cargo's yanked dependency warning as requested."
+          fi
 
       - name: Authenticate with crates.io
         if: ${{ !inputs.dry_run }}
