@@ -222,7 +222,7 @@ jobs:
       - name: Download compiled clients
         id: download-clients
         continue-on-error: true
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           pattern: cli-client-*
           path: ${{ runner.temp }}/cli-clients
@@ -230,7 +230,7 @@ jobs:
 
       - name: Download backend assets artifact
         if: ${{ always() && needs.backend-assets.outputs.backend_available == 'true' }}
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: cli-backend-assets
           path: ${{ runner.temp }}/backend
