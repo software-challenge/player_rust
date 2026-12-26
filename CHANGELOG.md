@@ -8,6 +8,7 @@
 
 # Dependencies
 - Bump quick-xml from 0.42.0 to 0.43.0
+- Bump pin-project-lite and serde from yanked versions
 
 # Fixes
 
