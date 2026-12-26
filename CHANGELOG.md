@@ -6,6 +6,9 @@
 - Added workspace for CLI and exlude the cli folder for releases of the library
 - Add warning to surpress clippy warning
 
+# Dependencies
+- Bump quick-xml from 0.42.0 to 0.43.0
+
 # Fixes
 
 ## [27.2.5]
