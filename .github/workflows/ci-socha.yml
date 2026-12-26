@@ -11,7 +11,7 @@ jobs:
     name: Test Socha features
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Install Rust
         uses: actions-rust-lang/setup-rust-toolchain@v2
@@ -40,7 +40,7 @@ jobs:
       MSRV_VERSION: v0.16.0
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Read declared MSRV
         id: msrv
@@ -86,7 +86,7 @@ jobs:
     name: README
     runs-on: ubuntu-slim
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Check if README example code is identical to examples/basic_player/main.rs
         run: python3 .github/scripts/check_readme_example.py
@@ -100,7 +100,7 @@ jobs:
     outputs:
       backend_available: ${{ steps.backend.outputs.backend_available }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Restore latest backend assets cache
         uses: actions/cache/restore@v6
@@ -142,7 +142,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Install Rust
         uses: actions-rust-lang/setup-rust-toolchain@v2
