@@ -90,7 +90,7 @@ jobs:
           key: cli-apt-cross-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload compiled client
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: cli-client-${{ matrix.platform }}
           path: ${{ runner.temp }}/cli-client/cli-client-${{ matrix.platform }}.zip
@@ -121,7 +121,7 @@ jobs:
             '
 
       - name: Upload compiled client
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: cli-client-linux-musl
           path: ${{ runner.temp }}/cli-client/cli-client-linux-musl.zip
@@ -162,7 +162,7 @@ jobs:
           grep -Fq "Client did not link correctly, trying static link." "$CLIENT_OUTPUT_DIR/build.log"
 
       - name: Upload compiled client
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: cli-client-ubuntu-x86-alternate-loader
           path: ${{ runner.temp }}/cli-client/cli-client-ubuntu-x86-alternate-loader.zip
@@ -200,7 +200,7 @@ jobs:
 
       - name: Upload backend assets
         if: ${{ steps.backend.outputs.backend_available == 'true' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: cli-backend-assets
           path: ${{ runner.temp }}/backend
@@ -250,7 +250,7 @@ jobs:
 
       - name: Upload CLI integration logs
         if: ${{ always() }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: cli-client-integration-logs
           path: |
