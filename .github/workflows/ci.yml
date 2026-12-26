@@ -99,6 +99,7 @@ jobs:
     name: CI-Shared (${{ matrix.package }})
     needs: select-packages
     strategy:
+      fail-fast: false
       matrix:
         package: ${{ fromJSON(needs.select-packages.outputs.packages) }}
     uses: ./.github/workflows/ci-shared.yml
