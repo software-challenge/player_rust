@@ -3,6 +3,9 @@ name: CI-Socha
 on:
   workflow_call:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Test Socha features
