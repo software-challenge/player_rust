@@ -125,7 +125,7 @@ jobs:
 
       - name: Upload backend assets
         if: ${{ steps.backend.outputs.backend_available == 'true' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: backend-assets
           path: ${{ runner.temp }}/backend
@@ -182,7 +182,7 @@ jobs:
 
       - name: Upload example integration logs
         if: ${{ always() }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: example-integration-logs
           path: |
