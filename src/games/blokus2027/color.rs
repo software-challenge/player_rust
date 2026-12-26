@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 /// One of the four player colors in the game.
 ///
 /// The color names correspond to the protocol values used by the server and the
@@ -22,11 +24,11 @@ impl Color {
     }
 }
 
-impl TryFrom<&str> for Color {
-    type Error = String;
+impl FromStr for Color {
+    type Err = String;
 
     /// Parses a color string in uppercase. The valid options are: `"BLUE"`, `"YELLOW"`, `"RED"`, `"GREEN"`.
-    fn try_from(s: &str) -> Result<Self, Self::Error> {
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
             "BLUE" => Ok(Color::Blue),
             "YELLOW" => Ok(Color::Yellow),
