@@ -13,7 +13,7 @@ jobs:
       packages: ${{ steps.select.outputs.packages }}
       release_packages: ${{ steps.select.outputs.release_packages }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -124,7 +124,7 @@ jobs:
     if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && contains(needs.select-packages.outputs.release_packages, '"library"') }}
     runs-on: ubuntu-slim
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -140,7 +140,7 @@ jobs:
     if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && contains(needs.select-packages.outputs.release_packages, '"cli"') }}
     runs-on: ubuntu-slim
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 

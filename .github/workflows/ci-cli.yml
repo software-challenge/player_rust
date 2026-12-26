@@ -23,7 +23,7 @@ jobs:
           - platform: windows-arm
             runner: windows-11-arm
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Install Rust
         uses: actions-rust-lang/setup-rust-toolchain@v2
@@ -100,7 +100,7 @@ jobs:
     name: Build client in Alpine (musl)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Build client with the CLI inside Alpine
         env:
@@ -131,7 +131,7 @@ jobs:
     name: Build client with alternate glibc loader path
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Install Rust
         uses: actions-rust-lang/setup-rust-toolchain@v2
@@ -174,7 +174,7 @@ jobs:
     outputs:
       backend_available: ${{ steps.backend.outputs.backend_available }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Restore latest backend assets cache
         uses: actions/cache/restore@v5
@@ -217,7 +217,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Download compiled clients
         id: download-clients
