@@ -1,14 +1,10 @@
 use crate::{
     connection::{
         handler::ConnectionHandler,
-        parser::{message::Message, parse_error::ServerError},
+        parser::{message::Message, parse_error::ServerError, parse_result::GameResult},
     },
     error::{ClientError, ErrorKind},
-    games::active::{
-        gamestate::GameState,
-        r#move::Move,
-        Parser,
-    },
+    games::active::{Parser, gamestate::GameState, r#move::Move},
 };
 
 /// A player implementation that handles the game flow.
@@ -19,9 +15,6 @@ use crate::{
 pub trait Client {
     /// Called when the server asks the player to submit a move.
     fn on_move_request(&mut self) -> Move;
-
-    /// Called after the final result message is received.
-    fn on_game_over(&mut self);
 
     /// Called whenever the engine updates the current board state.
     fn on_game_state_updated(&mut self, gamestate: GameState);
@@ -34,8 +27,18 @@ pub trait Client {
     fn on_error(&mut self, error: &ServerError) {
         eprintln!("{}", error);
     }
+
+    // TODO: Give the GameResult via the on_game_over
+    // NOTICE: Default implementation is this way so the api isnt broken by this addition
+    /// Called after the final result message is received.
+    #[allow(unused_variables)]
+    fn on_game_result(&mut self, gameresult: GameResult) {}
+
+    /// Called after the final result message was sent to the client.
+    fn on_game_over(&mut self);
 }
 
+// TODO: Evaluate if the result should be returned by this function
 /// Starts a client instance using the command line arguments passed to the program.
 ///
 /// This helper configures the network connection and dispatches server messages
@@ -58,25 +61,29 @@ pub fn start_client_from_commandline_args<C: Client>(mut client: C) -> Result<()
                 unconfirmed_move = None;
                 local_game_state = Some(*game_state.clone());
                 client.on_game_state_updated(*game_state);
-            },
+            }
             Message::MementoLastMove(turn, last_move) => {
                 unconfirmed_move = None;
                 let game_state = local_game_state.as_mut().ok_or_else(|| {
-                    ClientError::new(ErrorKind::Protocol, "received a last move before the initial game state")
-                        .with_context(format!("turn: {}, last move: {:?}", turn, last_move))
+                    ClientError::new(
+                        ErrorKind::Protocol,
+                        "received a last move before the initial game state",
+                    )
+                    .with_context(format!("turn: {}, last move: {:?}", turn, last_move))
                 })?;
                 game_state.apply_move_unchecked(&last_move, turn);
                 client.on_game_state_updated(game_state.clone());
-            },
+            }
             Message::MoveRequest => {
                 let m = client.on_move_request();
                 connection.send_move(&m)?;
                 unconfirmed_move = Some(m);
-            },
-            Message::Result(_) => {
+            }
+            Message::Result(result) => {
+                client.on_game_result(*result);
                 client.on_game_over();
                 break;
-            },
+            }
             Message::Error(mut error) => {
                 error.sent_move = unconfirmed_move.take();
                 if let Some(game_state) = &local_game_state {
@@ -86,7 +93,7 @@ pub fn start_client_from_commandline_args<C: Client>(mut client: C) -> Result<()
                 client.on_error(&error);
                 // The server sends the game result right after the error,
                 // so keep reading to receive it.
-            },
+            }
         }
     }
 

@@ -14,7 +14,7 @@
       - Lockfile isnt changed when publishing anymore
       - Stop publishing job if yanked dependency appears in lock file
       - Added option to ignore yanked dependencies in lock file
-   - Deactivate auto open pr draft    
+   - Deactivate auto open pr draft
    - CI
       - Greatly improved MSRV job speed by caching the MSRV binary
       - Improve cache names for better caching
@@ -27,6 +27,28 @@
 
 # Fixes
 - [#24](https://github.com/software-challenge/player_rust/issues/24) Error handling
+
+## [27.2.6]
+
+# Changes
+- Added workspace for CLI and exlude the cli folder for releases of the library
+- Add warning to surpress clippy warning
+
+# Dependencies
+- Bump quick-xml from 0.42.0 to 0.43.0
+- Bump pin-project-lite and serde_json from yanked versions
+
+# Fixes
+
+## [27.2.5]
+
+# Changes
+- Added temporary `on_game_result` to return the game result to a client method. This is a temporary feature to not change the api - should be replaced next season.
+
+# Fixes
+
+## [27.2.4]
+# Fixes
 
 ## [27.2.3]
 
