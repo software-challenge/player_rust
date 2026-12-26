@@ -231,6 +231,16 @@ impl<S: ParserStrategy> ConnectionHandler<Joined, S> {
                         "moveRequest" => {
                             return Ok(Box::new(Message::MoveRequest))
                         },
+                        "error" => {
+                            let relative_end = xml_str[data_start..].find("/>")
+                                .ok_or_else(|| ClientError::new(
+                                    ErrorKind::Parse,
+                                    "could not find end of empty data tag",
+                                ))?;
+                            let data_end = data_start + relative_end + 2;
+                            let data_xml = &xml_str[data_start..data_end];
+                            return parse_error(data_xml)
+                        },
                         attr_val => {return Err(ClientError::new(
                                     ErrorKind::Protocol,
                                     format!("Unknown class attribute value: {}", attr_val)))}
@@ -408,6 +418,19 @@ mod tests {
 
         let message = super::ConnectionHandler::<super::Joined, Parser>::parse_message(xml)
             .expect("valid error message should parse");
+
+        assert!(matches!(
+            message.as_ref(),
+            Message::Error(error) if error.message == "Ungueltiger Zug"
+        ));
+    }
+
+    #[test]
+    fn parses_self_closing_error_message() {
+        let xml = br#"<room roomId="room123"><data class="error" message="Ungueltiger Zug"/></room>"#;
+
+        let message = super::ConnectionHandler::<super::Joined, Parser>::parse_message(xml)
+            .expect("valid self-closing error message should parse");
 
         assert!(matches!(
             message.as_ref(),
