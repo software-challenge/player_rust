@@ -4,7 +4,7 @@
 
 # Changes
 - Added workspace for CLI and exlude the cli folder for releases of the library
-- Fix clippy warnings
+- Add warning to surpress clippy warning
 
 # Fixes
 
