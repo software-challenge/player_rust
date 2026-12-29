@@ -55,7 +55,7 @@ pub fn get_possible_start_moves(gamestate: &GameState) -> Vec<Move> {
 
             if is_valid_move(gamestate, &m) {moves.push(m)}
 
-            m = Move::Set(SetMove::new(gamestate.get_current_turn_color(), piece, x as usize, (BOARD_SIZE_I - max_y) as usize, is_flipped, rotation));
+            m = Move::Set(SetMove::new(gamestate.get_current_turn_color(), piece, x as usize, (BOARD_SIZE_I - 1 - max_y) as usize, is_flipped, rotation));
 
             if is_valid_move(gamestate, &m) {moves.push(m)}
         }
@@ -65,7 +65,7 @@ pub fn get_possible_start_moves(gamestate: &GameState) -> Vec<Move> {
 
             if is_valid_move(gamestate, &m) {moves.push(m)}
 
-            m = Move::Set(SetMove::new(gamestate.get_current_turn_color(), piece, (BOARD_SIZE_I - max_x) as usize, y as usize, is_flipped, rotation)); 
+            m = Move::Set(SetMove::new(gamestate.get_current_turn_color(), piece, (BOARD_SIZE_I - 1 - max_x) as usize, y as usize, is_flipped, rotation)); 
 
             if is_valid_move(gamestate, &m) {moves.push(m)}
         }
