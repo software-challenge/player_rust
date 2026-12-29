@@ -5,7 +5,7 @@ mod tests;
 
 use std::collections::HashSet;
 
-use crate::games::blokus2027::{ board::Board, color::Color, constants::*, coordinate::Coordinate, gamerulelogic, gamestate::GameState, r#move::{Move, SetMove}, piece::{
+use crate::games::blokus2027::{ board::Board, color::Color, constants::*, coordinate::Coordinate, gamestate::GameState, r#move::{Move, SetMove}, piece::{
                         Piece, 
                         PieceType
                     }, rotation::Rotation
