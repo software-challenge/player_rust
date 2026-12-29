@@ -5,7 +5,7 @@ mod tests;
 
 use std::collections::HashSet;
 
-use crate::games::blokus2027::{ board::Board, color::Color, constants::*, coordinate::Coordinate, gamestate::GameState, r#move::{Move, SetMove}, piece::{
+use crate::games::blokus2027::{ board::Board, color::Color, constants::*, coordinate::Coordinate, gamerulelogic, gamestate::GameState, r#move::{Move, SetMove}, piece::{
                         Piece, 
                         PieceType
                     }, rotation::Rotation
@@ -213,17 +213,23 @@ pub fn get_colored_fields(board: &Board, color: &Color) -> Vec<Coordinate> {
 
 /// Returns whether a move is legal in the current game state.
 ///
-/// A skip move is immediately accepted. For non-skip moves the function checks
-/// whether the piece is still available, whether the placement is in bounds and
-/// not overlapping existing tiles, and whether the move respects the standard
-/// corner-contact rule after the first piece has been placed.
+/// Checks according to the rules of Blokus, including piece availability, board boundaries, occupied cells, and corner contact requirements.
 pub fn is_valid_move(gamestate: &GameState, m: &Move) -> bool {
     // Check if the move is a skip move
     let sm = if let Move::Set(sm) = m {
         sm
     } else {
-        return true;
+        if gamestate.get_round() == 1 {
+            return false; // Skip moves are not allowed in the first round
+        }
+
+        return true; // Skip moves are always valid after the first round
     };
+
+    // Check if the move is for the current turn color
+    if sm.color != gamestate.get_current_turn_color() {
+        return false;
+    }
 
     // Check if team has the piece available
     let team_pieces = gamestate.get_color_pieces(sm.color);
