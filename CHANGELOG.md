@@ -1,5 +1,15 @@
 # Changelog
 
+## [27.2.7]
+
+# Changes
+- Minor refactoring removing dead code and unecissary allocations
+- Faulty logic fixes
+
+# Fixes
+- [#93](https://github.com/software-challenge/player_rust/issues/93)
+- [#95](https://github.com/software-challenge/player_rust/issues/95)
+
 ## [27.2.6]
 
 # Changes
