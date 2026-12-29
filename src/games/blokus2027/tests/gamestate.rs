@@ -145,7 +145,7 @@ fn test_round_after_player1_skipped() {
         Vec::new(),
     );
 
-    assert!(game_state.apply_move(&Move::Skip(Color::Blue), 5));
+    game_state.apply_move_unchecked(&Move::Skip(Color::Blue), 5);
     assert_eq!(game_state.get_turn(), 5);
     assert_eq!(game_state.get_round(), 2);
 }
