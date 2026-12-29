@@ -101,7 +101,7 @@ fn test_apply_skip_move() {
         true,
         Board::new(),
         0,
-        1,
+        2,
         Color::Blue,
         vec![PieceType::Mono],
         Vec::new(),
@@ -109,24 +109,24 @@ fn test_apply_skip_move() {
         Vec::new(),
     );
 
-    assert!(game_state.apply_move(&Move::Skip(Color::Blue), 1));
-    assert_eq!(game_state.get_turn(), 1);
-    assert_eq!(game_state.get_round(), 1);
+    assert!(game_state.apply_move(&Move::Skip(Color::Blue), 5));
+    assert_eq!(game_state.get_turn(), 5);
+    assert_eq!(game_state.get_round(), 2);
     assert_eq!(game_state.get_current_turn_color(), Color::Yellow);
 
-    assert!(game_state.apply_move(&Move::Skip(Color::Yellow), 2));
-    assert_eq!(game_state.get_turn(), 2);
-    assert_eq!(game_state.get_round(), 1);
+    assert!(game_state.apply_move(&Move::Skip(Color::Yellow), 6));
+    assert_eq!(game_state.get_turn(), 6);
+    assert_eq!(game_state.get_round(), 2);
     assert_eq!(game_state.get_current_turn_color(), Color::Red);
 
-    assert!(game_state.apply_move(&Move::Skip(Color::Red), 3));
-    assert_eq!(game_state.get_turn(), 3);
-    assert_eq!(game_state.get_round(), 1);
+    assert!(game_state.apply_move(&Move::Skip(Color::Red), 7));
+    assert_eq!(game_state.get_turn(), 7);
+    assert_eq!(game_state.get_round(), 2);
     assert_eq!(game_state.get_current_turn_color(), Color::Green);
 
-    assert!(game_state.apply_move(&Move::Skip(Color::Green), 4));
-    assert_eq!(game_state.get_turn(), 4);
-    assert_eq!(game_state.get_round(), 2);
+    assert!(game_state.apply_move(&Move::Skip(Color::Green), 8));
+    assert_eq!(game_state.get_turn(), 8);
+    assert_eq!(game_state.get_round(), 3);
     assert_eq!(game_state.get_current_turn_color(), Color::Blue);
 }
 
