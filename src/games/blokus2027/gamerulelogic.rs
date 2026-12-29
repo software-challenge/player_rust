@@ -223,7 +223,7 @@ pub fn is_valid_move(gamestate: &GameState, m: &Move) -> bool {
             return false; // Skip moves are not allowed in the first round
         }
 
-        return true; // Skip moves are always valid after the first round
+        return matches!(m, Move::Skip(color) if *color == gamestate.get_current_turn_color());
     };
 
     // Check if the move is for the current turn color
