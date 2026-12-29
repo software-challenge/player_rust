@@ -36,7 +36,7 @@ impl GameState {
             turn,
             round,
             current_turn_color,
-            points: std::array::from_fn(|_| Cell::new(Some(0))),
+            points: std::array::from_fn(|_| Cell::new(None)),
             last_move: [None, None, None, None],
             pieces: [blue_pieces, yellow_pieces, red_pieces, green_pieces],
         }
