@@ -250,13 +250,9 @@ fn read_message_to_buffer(
         }
 
         #[cfg(feature = "debug-recv-comm-log")]
-        let number_of_new_bytes = read_to_buffer(tcp_stream, buffer, log_file)?;
+        read_to_buffer(tcp_stream, buffer, log_file)?;
         #[cfg(not(feature = "debug-recv-comm-log"))]
-        let number_of_new_bytes = read_to_buffer(tcp_stream, buffer)?;
-
-        if number_of_new_bytes == 0 {
-            return Err("Zero Bytes Read To Buffer".into()); //Err(ConnectionHandlerError::ZeroBytesReadToBuffer);
-        }
+        read_to_buffer(tcp_stream, buffer)?;
     }
 }
 
@@ -264,7 +260,7 @@ fn read_to_buffer(
     tcp_stream: &mut TcpStream,
     buffer: &mut Vec<u8>,
     #[cfg(feature = "debug-recv-comm-log")] log_file: &mut std::fs::File,
-) -> Result<usize, Box<dyn std::error::Error>> {
+) -> Result<(), Box<dyn std::error::Error>> {
     let start_len = buffer.len();
     buffer.resize(start_len + 4096, 0);
 
@@ -283,7 +279,7 @@ fn read_to_buffer(
                 log_file.flush()?;
             }
 
-            Ok(b)
+            Ok(())
         },
         Err(e) => {
             buffer.truncate(start_len);
