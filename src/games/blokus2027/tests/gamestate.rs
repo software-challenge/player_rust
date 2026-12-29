@@ -14,10 +14,10 @@ fn test_initialize_game_state() {
         0,
         0,
         Color::Blue,
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
+        vec![PieceType::Mono],
+        vec![PieceType::Mono],
+        vec![PieceType::Mono],
+        vec![PieceType::Mono],
     );
 
     // Check that the initial board is empty
