@@ -56,8 +56,8 @@ fn test_apply_set_move_unchecked() {
     assert_eq!(game_state.get_board().get_cell(0, 0), Some(Color::Blue));
     assert!(game_state.get_color_pieces(Color::Blue).is_empty());
     assert_eq!(game_state.get_last_move(Color::Blue), &Some(m));
-    assert_eq!(game_state.get_points_for_color(Color::Blue), 16);
-    assert_eq!(game_state.get_points_for_team(Team::One), 16);
+    assert_eq!(game_state.get_points_for_color(Color::Blue), 16); // 10 for no pieces left + 5 for last piece being mono + 1 for the tile placed
+    assert_eq!(game_state.get_points_for_team(Team::One), 26); // 16 for blue and 10 for red because it does not have any pieces left
     assert_eq!(game_state.get_turn(), 4);
     assert_eq!(game_state.get_round(), 2);
     assert_eq!(game_state.get_current_turn_color(), Color::Blue);
