@@ -164,3 +164,38 @@ fn first_round_generates_starting_piece_moves() {
     assert!(!moves.is_empty());
     assert!(moves.iter().all(|m| !matches!(m, Move::Skip(_))));
 }
+
+#[test]
+fn start_moves_contains_all_sides() {
+    let state = GameState::new(
+        PieceType::Mono,
+        true,
+        Board::new(),
+        0,
+        1,
+        Color::Blue,
+        vec![PieceType::Mono],
+        vec![],
+        vec![],
+        vec![],
+    );
+
+    let moves = get_possible_moves(&state);
+
+    // TL
+    assert!(moves.contains(&Move::Set(SetMove { color: Color::Blue, piece: PieceType::Mono, x: 0, y: 0, is_flipped: false, rotation: Rotation::None })));
+    // TR
+    assert!(moves.contains(&Move::Set(SetMove { color: Color::Blue, piece: PieceType::Mono, x: 19, y: 0, is_flipped: false, rotation: Rotation::None })));
+    // BL
+    assert!(moves.contains(&Move::Set(SetMove { color: Color::Blue, piece: PieceType::Mono, x: 0, y: 19, is_flipped: false, rotation: Rotation::None })));
+    // BR
+    assert!(moves.contains(&Move::Set(SetMove { color: Color::Blue, piece: PieceType::Mono, x: 19, y: 19, is_flipped: false, rotation: Rotation::None })));
+    // L
+    assert!(moves.contains(&Move::Set(SetMove { color: Color::Blue, piece: PieceType::Mono, x: 0, y: 10, is_flipped: false, rotation: Rotation::None })));
+    // R
+    assert!(moves.contains(&Move::Set(SetMove { color: Color::Blue, piece: PieceType::Mono, x: 19, y: 10, is_flipped: false, rotation: Rotation::None })));
+    // T
+    assert!(moves.contains(&Move::Set(SetMove { color: Color::Blue, piece: PieceType::Mono, x: 10, y: 0, is_flipped: false, rotation: Rotation::None })));
+    // B
+    assert!(moves.contains(&Move::Set(SetMove { color: Color::Blue, piece: PieceType::Mono, x: 10, y: 19, is_flipped: false, rotation: Rotation::None })));
+}
