@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export RUST_BACKTRACE=full
+
 logs="$RUNNER_TEMP/example-integration-logs"
 mkdir -p "$logs"
 server_pid=

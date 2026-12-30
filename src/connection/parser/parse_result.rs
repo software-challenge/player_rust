@@ -1,6 +1,7 @@
 use crate::{
     connection::parser::message::Message,
     common::team::Team,
+    error::{ClientError, ErrorKind},
 };
 
 use serde::Deserialize;
@@ -85,8 +86,11 @@ pub struct Winner {
     pub reason: Option<String>,
 }
 
-pub fn parse_result(xml: &str) -> Box<Message> {
-    Box::from(Message::Result(from_str(xml).expect("Failed to parse game result")))
+pub fn parse_result(xml: &str) -> Result<Box<Message>, ClientError> {
+    let result = from_str(xml).map_err(|source| {
+        ClientError::new(ErrorKind::Parse, "could not parse the game result").with_source(source)
+    })?;
+    Ok(Box::from(Message::Result(Box::new(result))))
 }
 
 #[cfg(test)]
@@ -127,7 +131,7 @@ mod tests {
             </data>
             "#;
 
-        let result = parse_result(xml);
+        let result = parse_result(xml).expect("valid result should parse");
 
         assert_eq!(
             result.as_ref(),

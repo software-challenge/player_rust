@@ -29,7 +29,7 @@ impl Client for SkipPlayerClient {
     }
 }
 
-fn main() {
+fn main() -> Result<(), ClientError> {
     let client = SkipPlayerClient { game_state: None };
-    start_client_from_commandline_args(client).unwrap();
+    start_client_from_commandline_args(client)
 }

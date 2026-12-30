@@ -65,13 +65,15 @@ impl ParserStrategy for Blokus2027 {
                         let attr = attr?;
                         match attr.key.0 {
                             "startTeam" => {
-                                start_team = Team::from_str(attr.value.as_ref()).ok();
+                                start_team = Some(Team::from_str(attr.value.as_ref())
+                                    .map_err(|_| invalid_value("start team", attr.value.as_ref()))?);
                             },
                             "turn" => {
                                 turn = u8::from_str(attr.value.as_ref())?;
                             },
                             "startPiece" => {
-                                starting_piece = PieceType::from_str(attr.value.as_ref()).ok();
+                                starting_piece = Some(PieceType::from_str(attr.value.as_ref())
+                                    .map_err(|_| invalid_value("starting piece", attr.value.as_ref()))?);
                             }
                             "round" => {
                                 round = u8::from_str(attr.value.as_ref())?;
@@ -86,10 +88,10 @@ impl ParserStrategy for Blokus2027 {
                     } else {
                         //let board = _parse_game_board(&mut reader)?;
                         //let pieces = _parse_pieces(&mut reader)?;
-                        let is_statrting_team_one = Team::One == start_team.unwrap_or_else(|| {
-                            eprintln!("No start team. Using ONE as fallback!");
-                            Team::One
-                        });
+                        let is_statrting_team_one = Team::One == start_team.ok_or(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            "No start team"
+                        ))?;
                         let starting_piece = starting_piece.ok_or(io::Error::new(
                             io::ErrorKind::UnexpectedEof,
                             "No starting piece"
@@ -117,6 +119,11 @@ impl ParserStrategy for Blokus2027 {
         }
     }
 }   
+
+/// Creates the error for a value from the server that could not be parsed.
+fn invalid_value(name: &str, value: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, format!("Server returned invalid {}: {}", name, value))
+}
 
 fn parse_last_move(reader: &mut Reader<&[u8]>) -> Result<Move, Box<dyn std::error::Error>> {
     loop {
@@ -148,7 +155,7 @@ fn parse_skip_move(reader: &mut Reader<&[u8]>) -> Result<Move, Box<dyn std::erro
         match reader.read_event()? {
             Event::Start(c) if c.name().0 == "color" =>  next_text_is_color = true,
             Event::Text(text) if next_text_is_color => {
-                let color = Color::try_from(text.as_ref()).expect(format!("Server returned invalid color: {}", text.as_ref()).as_str());
+                let color = Color::try_from(text.as_ref()).map_err(|_| invalid_value("color", text.as_ref()))?;
                 return Ok(Move::Skip(color));
             }
             Event::Eof => {
@@ -178,10 +185,8 @@ fn parse_set_move(reader: &mut Reader<&[u8]>) -> Result<Move, Box<dyn std::error
                 for attr in p.attributes() {
                     let attr = attr?;
                     match attr.key.0 {
-                        "color" => {color = Some(Color::try_from(attr.value.as_ref()).expect(format!("Server returned invalid color: {}", attr.value).as_str()))}
-                        "kind" => {piece_type = Some(PieceType::from_str(attr.value.as_ref()).map_err(|_| 
-                        io::Error::new(io::ErrorKind::InvalidData,"Received turn data but no class"
-                        ))?)}
+                        "color" => {color = Some(Color::try_from(attr.value.as_ref()).map_err(|_| invalid_value("color", attr.value.as_ref()))?)}
+                        "kind" => {piece_type = Some(PieceType::from_str(attr.value.as_ref()).map_err(|_| invalid_value("piece kind", attr.value.as_ref()))?)}
                         "rotation" => {rotation = Some(Rotation::from_string(attr.value.as_ref())?)}
                         "isFlipped" => {is_flipped = Some(bool::from_str(attr.value.as_ref())?)}
                         _ => {}
@@ -246,7 +251,7 @@ fn _parse_game_board(reader: &mut Reader<&[u8]>) -> Result<Board, Box<dyn std::e
                     match attr.key.0 {
                         "x" => {x = Some(usize::from_str(attr.value.as_ref())?)}
                         "y" => {y = Some(usize::from_str(attr.value.as_ref())?)}
-                        "content" => {content = Some(Color::try_from(attr.value.as_ref()).expect(format!("Server returned invalid color: {}", attr.value).as_str()))}
+                        "content" => {content = Some(Color::try_from(attr.value.as_ref()).map_err(|_| invalid_value("color", attr.value.as_ref()))?)}
                         _ => {}
                     }
                 }

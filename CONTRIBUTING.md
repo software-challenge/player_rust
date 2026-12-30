@@ -55,6 +55,7 @@ src/
 ├── lib.rs            # deklariert die Module, sonst nichts
 ├── client.rs         # das Client-Trait + die Spielschleife (spielunabhängig)
 ├── prelude.rs        # re-exportiert die öffentliche API für einfachen Import
+├── error.rs          # ClientError: Fehlertyp des Clients mit Kontext (Backtrace mit RUST_BACKTRACE=1)
 │
 ├── connection/       # alles rund um die Kommunikation mit dem Server
 │   ├── mod.rs
@@ -63,6 +64,7 @@ src/
 │       ├── mod.rs
 │       ├── message.rs         # das Enum Message
 │       ├── parser_strategy.rs # das Trait ParserStrategy
+│       ├── parse_error.rs     # verarbeitet Fehlermeldungen des Servers (ServerError)
 │       ├── parse_joined.rs    # verarbeitet die Join-/Welcome-Nachricht
 │       └── parse_result.rs    # verarbeitet die Spiel-Ergebnisnachricht
 │
