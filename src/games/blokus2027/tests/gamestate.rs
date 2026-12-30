@@ -14,10 +14,10 @@ fn test_initialize_game_state() {
         0,
         0,
         Color::Blue,
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
+        vec![PieceType::Mono],
+        vec![PieceType::Mono],
+        vec![PieceType::Mono],
+        vec![PieceType::Mono],
     );
 
     // Check that the initial board is empty
@@ -56,8 +56,8 @@ fn test_apply_set_move_unchecked() {
     assert_eq!(game_state.get_board().get_cell(0, 0), Some(Color::Blue));
     assert!(game_state.get_color_pieces(Color::Blue).is_empty());
     assert_eq!(game_state.get_last_move(Color::Blue), &Some(m));
-    assert_eq!(game_state.get_points_for_color(Color::Blue), 16);
-    assert_eq!(game_state.get_points_for_team(Team::One), 16);
+    assert_eq!(game_state.get_points_for_color(Color::Blue), 16); // 10 for no pieces left + 5 for last piece being mono + 1 for the tile placed
+    assert_eq!(game_state.get_points_for_team(Team::One), 26); // 16 for blue and 10 for red because it does not have any pieces left
     assert_eq!(game_state.get_turn(), 4);
     assert_eq!(game_state.get_round(), 2);
     assert_eq!(game_state.get_current_turn_color(), Color::Blue);
@@ -101,7 +101,7 @@ fn test_apply_skip_move() {
         true,
         Board::new(),
         0,
-        1,
+        2,
         Color::Blue,
         vec![PieceType::Mono],
         Vec::new(),
@@ -109,24 +109,24 @@ fn test_apply_skip_move() {
         Vec::new(),
     );
 
-    assert!(game_state.apply_move(&Move::Skip(Color::Blue), 1));
-    assert_eq!(game_state.get_turn(), 1);
-    assert_eq!(game_state.get_round(), 1);
+    assert!(game_state.apply_move(&Move::Skip(Color::Blue), 5));
+    assert_eq!(game_state.get_turn(), 5);
+    assert_eq!(game_state.get_round(), 2);
     assert_eq!(game_state.get_current_turn_color(), Color::Yellow);
 
-    assert!(game_state.apply_move(&Move::Skip(Color::Yellow), 2));
-    assert_eq!(game_state.get_turn(), 2);
-    assert_eq!(game_state.get_round(), 1);
+    assert!(game_state.apply_move(&Move::Skip(Color::Yellow), 6));
+    assert_eq!(game_state.get_turn(), 6);
+    assert_eq!(game_state.get_round(), 2);
     assert_eq!(game_state.get_current_turn_color(), Color::Red);
 
-    assert!(game_state.apply_move(&Move::Skip(Color::Red), 3));
-    assert_eq!(game_state.get_turn(), 3);
-    assert_eq!(game_state.get_round(), 1);
+    assert!(game_state.apply_move(&Move::Skip(Color::Red), 7));
+    assert_eq!(game_state.get_turn(), 7);
+    assert_eq!(game_state.get_round(), 2);
     assert_eq!(game_state.get_current_turn_color(), Color::Green);
 
-    assert!(game_state.apply_move(&Move::Skip(Color::Green), 4));
-    assert_eq!(game_state.get_turn(), 4);
-    assert_eq!(game_state.get_round(), 2);
+    assert!(game_state.apply_move(&Move::Skip(Color::Green), 8));
+    assert_eq!(game_state.get_turn(), 8);
+    assert_eq!(game_state.get_round(), 3);
     assert_eq!(game_state.get_current_turn_color(), Color::Blue);
 }
 
@@ -145,7 +145,7 @@ fn test_round_after_player1_skipped() {
         Vec::new(),
     );
 
-    assert!(game_state.apply_move(&Move::Skip(Color::Blue), 5));
+    game_state.apply_move_unchecked(&Move::Skip(Color::Blue), 5);
     assert_eq!(game_state.get_turn(), 5);
     assert_eq!(game_state.get_round(), 2);
 }

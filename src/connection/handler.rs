@@ -305,7 +305,7 @@ fn read_to_buffer(
     tcp_stream: &mut TcpStream,
     buffer: &mut Vec<u8>,
     #[cfg(feature = "debug-recv-comm-log")] log_file: &mut std::fs::File,
-) -> Result<usize, ClientError> {
+) -> Result<(), ClientError> {
     let start_len = buffer.len();
     buffer.resize(start_len + 4096, 0);
 
@@ -337,7 +337,7 @@ fn read_to_buffer(
                     })?;
             }
 
-            Ok(b)
+            Ok(())
         },
         Err(source) => {
             buffer.truncate(start_len);
