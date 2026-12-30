@@ -59,7 +59,7 @@ pub fn start_client_from_commandline_args<C: Client>(mut client: C) -> Result<()
         match *message {
             Message::MementoInitial(game_state) => {
                 unconfirmed_move = None;
-                local_game_state = Some(*game_state.clone());
+                local_game_state = Some((*game_state).clone());
                 client.on_game_state_updated(*game_state);
             }
             Message::MementoLastMove(turn, last_move) => {
